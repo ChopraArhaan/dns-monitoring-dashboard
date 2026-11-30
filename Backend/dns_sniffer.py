@@ -1,1 +1,0 @@
-print("DNS Monitoring Dashboard")

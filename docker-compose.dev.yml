@@ -1,0 +1,26 @@
+# Development override with hot reload for api and frontend
+# Usage: docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+
+services:
+  api:
+    command: ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"]
+    volumes:
+      - ./api/app:/app/app
+      - ./api/alembic:/app/alembic
+
+  sensor:
+    volumes:
+      - ./sensor/dns_sensor:/app/dns_sensor
+
+  frontend:
+    image: node:22-alpine
+    build: null
+    working_dir: /app
+    command: ["sh", "-c", "npm install && npm run dev -- --host 0.0.0.0 --port 5173"]
+    environment:
+      VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules

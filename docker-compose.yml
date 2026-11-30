@@ -1,0 +1,86 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: dns-monitor-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dns_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_in_prod}
+      POSTGRES_DB: ${POSTGRES_DB:-dns_monitor}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dns_user} -d ${POSTGRES_DB:-dns_monitor}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    container_name: dns-monitor-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_NAME: ${APP_NAME:-dns-monitoring-dashboard}
+      APP_VERSION: ${APP_VERSION:-0.1.0}
+      API_ENV: ${API_ENV:-development}
+      API_LOG_LEVEL: ${API_LOG_LEVEL:-info}
+      API_CORS_ORIGINS: ${API_CORS_ORIGINS:-http://localhost:5173,http://localhost:3000}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://dns_user:change_me_in_prod@postgres:5432/dns_monitor}
+    ports:
+      - "${API_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  sensor:
+    build:
+      context: ./sensor
+      dockerfile: Dockerfile
+    container_name: dns-monitor-sensor
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    privileged: false
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_RAW
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      SENSOR_MODE: ${SENSOR_MODE:-simulator}
+      SENSOR_INTERFACE: ${SENSOR_INTERFACE:-eth0}
+      SENSOR_PCAP_PATH: ${SENSOR_PCAP_PATH:-}
+      SENSOR_API_URL: ${SENSOR_API_URL:-http://api:8000}
+      SENSOR_BATCH_SIZE: ${SENSOR_BATCH_SIZE:-100}
+      SENSOR_ANONYMIZE_IPS: ${SENSOR_ANONYMIZE_IPS:-false}
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
+    container_name: dns-monitor-frontend
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-3000}:8080"
+
+volumes:
+  pgdata:
+    name: dns_monitor_pgdata
