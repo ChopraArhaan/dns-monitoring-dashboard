@@ -2,18 +2,18 @@
 
 This roadmap tracks the evolution of `ChopraArhaan/dns-monitoring-dashboard` from an early scaffold into an open-source, explainable DNS threat-detection platform.
 
-- **Repository Audit:** [Docs/00-audit.md](Docs/00-audit.md)
+- **Repository Audit:** [docs/00-audit.md](docs/00-audit.md)
 - **Branching Model:** `main` is protected; work happens on `phase-N/<topic>` branches with Conventional Commits and one PR per phase/task.
 
 ---
 
 ## Phase 1 – Foundation, architecture & DevOps
 **Done when:** `docker compose up` brings the whole stack up and CI is green.
-- [ ] #4 Restructure repository into clean monorepo layout
-- [ ] #5 Set up Docker Compose stack for postgres, api, sensor, and frontend
-- [ ] #6 Configure SQLAlchemy models, Alembic migrations, Pydantic schemas, and pytest
-- [ ] #7 Add GitHub Actions CI, pre-commit hooks, Dependabot, CodeQL, and secret scanning
-- [ ] #8 Rewrite README with Mermaid architecture diagram, quickstart, and authorized-use notice
+- [x] #4 Restructure repository into clean monorepo layout
+- [x] #5 Set up Docker Compose stack for postgres, api, sensor, and frontend
+- [x] #6 Configure SQLAlchemy models, Alembic migrations, Pydantic schemas, and pytest
+- [x] #7 Add GitHub Actions CI, pre-commit hooks, Dependabot, CodeQL, and secret scanning
+- [x] #8 Rewrite README with Mermaid architecture diagram, quickstart, and authorized-use notice
 
 ## Phase 2 – Robust DNS capture & ingestion pipeline
 **Done when:** sustains a documented queries/sec benchmark with tests.
