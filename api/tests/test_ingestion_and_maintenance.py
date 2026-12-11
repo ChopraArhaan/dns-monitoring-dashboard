@@ -154,11 +154,12 @@ async def test_ingest_backpressure_drop_counter() -> None:
 async def test_rollups_and_retention(db_session: AsyncSession) -> None:
     """Rollup aggregation and retention enforcement work on stored events."""
     now = datetime.now(UTC)
+    bucket_base = (now - timedelta(minutes=2)).replace(second=0, microsecond=0)
     db_session.add_all(
         [
             DnsEvent(
                 event_id="r-1",
-                timestamp=now - timedelta(seconds=30),
+                timestamp=bucket_base + timedelta(seconds=10),
                 client_ip="10.0.0.1",
                 qname="a.com",
                 qname_raw="a.com",
@@ -169,7 +170,7 @@ async def test_rollups_and_retention(db_session: AsyncSession) -> None:
             ),
             DnsEvent(
                 event_id="r-2",
-                timestamp=now - timedelta(seconds=20),
+                timestamp=bucket_base + timedelta(seconds=20),
                 client_ip="10.0.0.1",
                 qname="b.com",
                 qname_raw="b.com",
