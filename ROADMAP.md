@@ -17,10 +17,10 @@ This roadmap tracks the evolution of `ChopraArhaan/dns-monitoring-dashboard` fro
 
 ## Phase 2 – Robust DNS capture & ingestion pipeline
 **Done when:** sustains a documented queries/sec benchmark with tests.
-- [ ] #9 Implement Scapy DNS sensor for UDP/TCP 53 parsing and query-response pairing
-- [ ] #10 Add PCAP replay mode and synthetic DNS traffic generator
-- [ ] #11 Build async batched ingestion pipeline with backpressure and drop counters
-- [ ] #12 Implement time-partitioned DNS query tables, indexes, retention policy, and rollups
+- [x] #9 Implement Scapy DNS sensor for UDP/TCP 53 parsing and query-response pairing
+- [x] #10 Add PCAP replay mode and synthetic DNS traffic generator
+- [x] #11 Build async batched ingestion pipeline with backpressure and drop counters
+- [x] #12 Implement time-partitioned DNS query tables, indexes, retention policy, and rollups
 
 ## Phase 3 – Core dashboard & real-time UX
 **Done when:** a user can investigate any query within 3 clicks.

@@ -33,6 +33,10 @@ services:
       API_ENV: ${API_ENV:-development}
       API_LOG_LEVEL: ${API_LOG_LEVEL:-info}
       API_CORS_ORIGINS: ${API_CORS_ORIGINS:-http://localhost:5173,http://localhost:3000}
+      API_INGEST_KEY: ${API_INGEST_KEY:-dev-sensor-key-change-me}
+      RETENTION_EVENTS_DAYS: ${RETENTION_EVENTS_DAYS:-30}
+      RETENTION_ALERTS_DAYS: ${RETENTION_ALERTS_DAYS:-90}
+      RETENTION_ROLLUPS_DAYS: ${RETENTION_ROLLUPS_DAYS:-180}
       DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://dns_user:change_me_in_prod@postgres:5432/dns_monitor}
     ports:
       - "${API_PORT:-8000}:8000"
@@ -64,6 +68,7 @@ services:
       SENSOR_INTERFACE: ${SENSOR_INTERFACE:-eth0}
       SENSOR_PCAP_PATH: ${SENSOR_PCAP_PATH:-}
       SENSOR_API_URL: ${SENSOR_API_URL:-http://api:8000}
+      SENSOR_API_KEY: ${SENSOR_API_KEY:-dev-sensor-key-change-me}
       SENSOR_BATCH_SIZE: ${SENSOR_BATCH_SIZE:-100}
       SENSOR_ANONYMIZE_IPS: ${SENSOR_ANONYMIZE_IPS:-false}
 

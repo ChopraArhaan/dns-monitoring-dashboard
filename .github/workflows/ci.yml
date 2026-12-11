@@ -52,8 +52,8 @@ jobs:
         run: black --check dns_sensor tests dns_sniffer.py
       - name: Mypy type check
         run: mypy dns_sensor tests dns_sniffer.py
-      - name: Pytest
-        run: pytest --cov=dns_sensor --cov-report=term-missing
+      - name: Pytest with coverage
+        run: pytest --cov=dns_sensor --cov-report=term-missing --cov-fail-under=80
 
   frontend:
     name: Frontend (Lint, Format, Build & Test)
@@ -80,11 +80,30 @@ jobs:
         run: npm test
 
   docker:
-    name: Docker Build
+    name: Docker Build & Compose Smoke Test
     runs-on: ubuntu-latest
     needs: [api, sensor, frontend]
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
-      - name: Build Docker Compose images
-        run: docker compose build
+      - name: Build and start Docker Compose stack
+        run: |
+          cp .env.example .env
+          docker compose up -d --build
+      - name: Wait for API health and replay sample PCAP
+        run: |
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:8000/health | grep -q '"status":"ok"'; then
+              break
+            fi
+            sleep 2
+          done
+          curl -sf http://localhost:8000/health
+          docker compose exec -T sensor python -m dns_sensor.cli replay --pcap /app/fixtures/normal_dns.pcap --speed max
+          sleep 3
+          ROW_COUNT=$(docker compose exec -T postgres psql -U dns_user -d dns_monitor -tAc "SELECT count(*) FROM dns_events;")
+          echo "Inserted dns_events rows: $ROW_COUNT"
+          test "$ROW_COUNT" -ge 10
+      - name: Tear down stack
+        if: always()
+        run: docker compose down -v

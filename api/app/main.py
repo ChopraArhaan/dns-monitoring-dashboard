@@ -1,24 +1,48 @@
 """FastAPI application entrypoint."""
 
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
-from app.db.session import get_db
+from app.db.session import AsyncSessionLocal, get_db
+from app.routers.ingest import router as ingest_router
+from app.routers.metrics import router as metrics_router
 from app.schemas.health import HealthResponse, VersionResponse
+from app.services.ingestion import IngestionService
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Create and configure the FastAPI application."""
     cfg = settings or get_settings()
 
+    ingestion_service = IngestionService(
+        session_factory=AsyncSessionLocal,
+        queue_maxsize=cfg.ingest_queue_maxsize,
+        batch_size=cfg.ingest_batch_size,
+        flush_interval_s=cfg.ingest_flush_interval_s,
+    )
+
+    @asynccontextmanager
+    async def lifespan(application: FastAPI) -> AsyncGenerator[None, None]:
+        application.state.ingestion_service.start()
+        try:
+            yield
+        finally:
+            await application.state.ingestion_service.stop()
+
     application = FastAPI(
         title=cfg.app_name,
         version=cfg.app_version,
         description="API for the DNS Monitoring & Threat Detection Dashboard",
+        lifespan=lifespan,
     )
+    application.state.settings = cfg
+    application.state.ingestion_service = ingestion_service
 
     application.add_middleware(
         CORSMiddleware,
@@ -27,6 +51,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    application.include_router(ingest_router)
+    application.include_router(metrics_router)
 
     @application.get("/health", response_model=HealthResponse, tags=["system"])
     async def health(db: AsyncSession = Depends(get_db)) -> HealthResponse:

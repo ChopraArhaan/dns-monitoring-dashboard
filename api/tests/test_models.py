@@ -17,8 +17,11 @@ async def test_create_and_query_models(db_session: AsyncSession) -> None:
     """ORM models persist and serialize cleanly via Pydantic schemas."""
     client = Client(ip_address="192.168.1.42", hostname="workstation-01", query_count=1)
     event = DnsEvent(
+        event_id="test-evt-001",
         client_ip="192.168.1.42",
         qname="example.com",
+        qname_raw="example.com",
+        qname_norm="example.com",
         qtype="A",
         rcode="NOERROR",
         txid=4242,
@@ -71,5 +74,12 @@ def test_alembic_upgrade_head(tmp_path: Path) -> None:
             row[0]
             for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
         }
-    assert {"clients", "dns_events", "alerts", "alembic_version"}.issubset(tables)
+    assert {
+        "clients",
+        "dns_events",
+        "alerts",
+        "dns_rollups_1m",
+        "dns_rollups_1h",
+        "alembic_version",
+    }.issubset(tables)
     assert Client.__tablename__ == "clients"
