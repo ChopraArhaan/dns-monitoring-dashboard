@@ -21,6 +21,17 @@ class Settings(BaseSettings):
     api_cors_origins: str = "http://localhost:5173,http://localhost:3000"
     database_url: str = "postgresql+asyncpg://dns_user:change_me_in_prod@localhost:5432/dns_monitor"
 
+    # Ingestion & pipeline
+    api_ingest_key: str = "dev-sensor-key-change-me"
+    ingest_queue_maxsize: int = 10000
+    ingest_batch_size: int = 200
+    ingest_flush_interval_s: float = 1.0
+
+    # Retention (days)
+    retention_events_days: int = 30
+    retention_alerts_days: int = 90
+    retention_rollups_days: int = 180
+
     @field_validator("api_log_level")
     @classmethod
     def validate_log_level(cls, value: str) -> str:

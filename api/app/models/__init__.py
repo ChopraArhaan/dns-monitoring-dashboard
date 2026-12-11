@@ -3,5 +3,6 @@
 from app.models.alert import Alert
 from app.models.client import Client
 from app.models.dns_event import DnsEvent
+from app.models.rollup import DnsRollup1h, DnsRollup1m
 
-__all__ = ["Alert", "Client", "DnsEvent"]
+__all__ = ["Alert", "Client", "DnsEvent", "DnsRollup1h", "DnsRollup1m"]
