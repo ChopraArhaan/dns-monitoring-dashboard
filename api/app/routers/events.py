@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import csv
+import fnmatch
 import io
 import json
-import re
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
@@ -23,6 +23,38 @@ router = APIRouter(prefix="/api/v1/events", tags=["events"])
 
 MAX_SEARCH_DAYS = 30
 EXPORT_ROW_CAP = 10_000
+SAFE_PATTERN_CHARS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789.-_*?^$")
+
+
+def _build_safe_domain_matcher(pattern: str) -> Callable[[str], bool]:
+    """Build a linear-time, ReDoS-free domain pattern matcher (anchors ^/$ and globs */?)."""
+    if len(pattern) > 128:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Domain pattern exceeds 128 character safety limit",
+        )
+    if any(ch not in SAFE_PATTERN_CHARS for ch in pattern):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Unsupported pattern character; allowed: a-z, 0-9, . - _ * ? ^ $",
+        )
+
+    anchored_start = pattern.startswith("^")
+    anchored_end = pattern.endswith("$")
+    core = pattern[1:] if anchored_start else pattern
+    core = core[:-1] if anchored_end and core.endswith("$") else core
+
+    if "*" in core or "?" in core:
+        glob_pat = f"{'' if anchored_start else '*'}{core}{'' if anchored_end else '*'}"
+        return lambda value: fnmatch.fnmatchcase(value.lower(), glob_pat)
+
+    if anchored_start and anchored_end:
+        return lambda value: value.lower() == core
+    if anchored_start:
+        return lambda value: value.lower().startswith(core)
+    if anchored_end:
+        return lambda value: value.lower().endswith(core)
+    return lambda value: core in value.lower()
 
 
 def _serialize_event(ev: DnsEvent) -> dict[str, Any]:
@@ -63,7 +95,7 @@ def _build_filtered_query(
     max_latency_ms: float | None,
     start_time: datetime | None,
     end_time: datetime | None,
-) -> tuple[Any, re.Pattern[str] | None]:
+) -> tuple[Any, Callable[[str], bool] | None]:
     now = datetime.now(UTC)
     effective_end = end_time or now
     effective_start = start_time or (effective_end - timedelta(hours=24))
@@ -98,7 +130,7 @@ def _build_filtered_query(
     if max_latency_ms is not None:
         stmt = stmt.where(DnsEvent.latency_ms <= max_latency_ms)
 
-    regex_pattern: re.Pattern[str] | None = None
+    domain_matcher: Callable[[str], bool] | None = None
     if domain:
         clean_dom = domain.strip().lower()
         if domain_match == "exact":
@@ -106,20 +138,9 @@ def _build_filtered_query(
         elif domain_match == "prefix":
             stmt = stmt.where(DnsEvent.qname_norm.startswith(clean_dom))
         else:
-            if len(clean_dom) > 128:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Regex pattern exceeds 128 character safety limit",
-                )
-            try:
-                regex_pattern = re.compile(clean_dom, re.IGNORECASE)
-            except re.error as exc:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Invalid domain regex: {exc}",
-                ) from exc
+            domain_matcher = _build_safe_domain_matcher(clean_dom)
 
-    return stmt.order_by(DnsEvent.timestamp.desc()), regex_pattern
+    return stmt.order_by(DnsEvent.timestamp.desc()), domain_matcher
 
 
 @router.get("/search", response_model=EventSearchResponse)
@@ -138,7 +159,7 @@ async def search_events(
     db: AsyncSession = Depends(get_db),
 ) -> EventSearchResponse:
     """Search DNS events with parameterized filters and enforced limits."""
-    stmt, regex_pattern = _build_filtered_query(
+    stmt, domain_matcher = _build_filtered_query(
         client_ip=client_ip,
         domain=domain,
         domain_match=domain_match,
@@ -150,10 +171,10 @@ async def search_events(
         end_time=end_time,
     )
 
-    if regex_pattern is not None:
-        # Safe bounded Python-side regex evaluation over capped window
+    if domain_matcher is not None:
+        # Safe bounded linear-time pattern evaluation over capped window
         candidates = (await db.execute(stmt.limit(EXPORT_ROW_CAP))).scalars().all()
-        matched = [ev for ev in candidates if regex_pattern.search(ev.qname_norm or ev.qname)]
+        matched = [ev for ev in candidates if domain_matcher(ev.qname_norm or ev.qname)]
         total = len(matched)
         page = matched[offset : offset + limit]
         return EventSearchResponse(
@@ -189,7 +210,7 @@ async def export_events(
     db: AsyncSession = Depends(get_db),
 ) -> StreamingResponse:
     """Stream filtered DNS events as CSV or JSON with a hard row cap."""
-    stmt, regex_pattern = _build_filtered_query(
+    stmt, domain_matcher = _build_filtered_query(
         client_ip=client_ip,
         domain=domain,
         domain_match=domain_match,
@@ -202,8 +223,8 @@ async def export_events(
     )
 
     rows = (await db.execute(stmt.limit(EXPORT_ROW_CAP + 1))).scalars().all()
-    if regex_pattern is not None:
-        rows = [ev for ev in rows if regex_pattern.search(ev.qname_norm or ev.qname)]
+    if domain_matcher is not None:
+        rows = [ev for ev in rows if domain_matcher(ev.qname_norm or ev.qname)]
 
     truncated = len(rows) > EXPORT_ROW_CAP
     capped = rows[:EXPORT_ROW_CAP]

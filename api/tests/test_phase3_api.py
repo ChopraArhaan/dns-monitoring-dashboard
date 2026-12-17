@@ -1,5 +1,7 @@
 """Tests for Phase 3 APIs: SSE stream, overview analytics, search, export, and saved views."""
 
+import csv
+import io
 from collections.abc import AsyncGenerator
 from datetime import UTC, datetime, timedelta
 
@@ -161,10 +163,8 @@ async def test_search_detail_and_export(seeded_client: AsyncClient) -> None:
     assert r_prefix.status_code == 200
     assert r_prefix.json()["total"] == 1
 
-    # Regex search
-    r_regex = await seeded_client.get(
-        "/api/v1/events/search?domain=github\\.com$&domain_match=regex"
-    )
+    # Safe pattern search (end anchor)
+    r_regex = await seeded_client.get("/api/v1/events/search?domain=github.com$&domain_match=regex")
     assert r_regex.status_code == 200
     assert r_regex.json()["total"] == 2
 
@@ -189,7 +189,9 @@ async def test_search_detail_and_export(seeded_client: AsyncClient) -> None:
     r_csv = await seeded_client.get("/api/v1/events/export?format=csv&qtype=TXT")
     assert r_csv.status_code == 200
     assert r_csv.headers["X-Export-Truncated"] == "false"
-    assert "docs.github.com" in r_csv.text
+    csv_rows = list(csv.DictReader(io.StringIO(r_csv.text)))
+    assert len(csv_rows) == 1
+    assert csv_rows[0]["qname_norm"] == "docs.github.com"
 
     # JSON export
     r_json = await seeded_client.get("/api/v1/events/export?format=json")
