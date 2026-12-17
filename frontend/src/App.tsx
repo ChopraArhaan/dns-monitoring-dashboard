@@ -1,107 +1,170 @@
 import { useEffect, useState } from "react";
+import { fetchHealth } from "./api";
+import { LiveStreamPanel } from "./components/LiveStreamPanel";
+import { OverviewPanel } from "./components/OverviewPanel";
+import { QueryDetailModal } from "./components/QueryDetailModal";
+import { SearchPanel } from "./components/SearchPanel";
+import type { ActiveTab, DnsEventItem, HealthData, SearchFilters, ThemeMode } from "./types";
 
-interface HealthData {
-  status: "ok" | "degraded";
-  database: "connected" | "error";
-  service: string;
-  version: string;
+function readInitialFilters(): SearchFilters {
+  const p = new URLSearchParams(window.location.search);
+  return {
+    client_ip: p.get("client_ip") ?? "",
+    domain: p.get("domain") ?? "",
+    domain_match: (p.get("domain_match") as SearchFilters["domain_match"]) ?? "prefix",
+    qtype: p.get("qtype") ?? "",
+    rcode: p.get("rcode") ?? "",
+    min_latency_ms: p.get("min_latency_ms") ?? "",
+    max_latency_ms: p.get("max_latency_ms") ?? "",
+  };
 }
 
-const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+function readInitialTab(): ActiveTab {
+  const t = new URLSearchParams(window.location.search).get("tab");
+  if (t === "live" || t === "search") return t;
+  return "overview";
+}
 
 export default function App() {
   const [health, setHealth] = useState<HealthData | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [healthError, setHealthError] = useState<string | null>(null);
+  const [tab, setTab] = useState<ActiveTab>(readInitialTab);
+  const [filters, setFilters] = useState<SearchFilters>(readInitialFilters);
+  const [selectedEvent, setSelectedEvent] = useState<DnsEventItem | null>(null);
+  const [theme, setTheme] = useState<ThemeMode>(
+    () => (localStorage.getItem("dns_theme") as ThemeMode) || "dark",
+  );
 
   useEffect(() => {
-    let active = true;
-    fetch(`${API_URL}/health`)
-      .then(async (res) => {
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
-        return (await res.json()) as HealthData;
-      })
-      .then((data) => {
-        if (active) {
-          setHealth(data);
-          setError(null);
-        }
-      })
-      .catch((err: unknown) => {
-        if (active) {
-          setError(err instanceof Error ? err.message : "Failed to reach API");
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      active = false;
-    };
+    fetchHealth()
+      .then(setHealth)
+      .catch((err: unknown) =>
+        setHealthError(err instanceof Error ? err.message : "API unreachable"),
+      );
   }, []);
+
+  useEffect(() => {
+    localStorage.setItem("dns_theme", theme);
+    const resolved =
+      theme === "system"
+        ? window.matchMedia("(prefers-color-scheme: light)").matches
+          ? "light"
+          : "dark"
+        : theme;
+    document.documentElement.setAttribute("data-theme", resolved);
+  }, [theme]);
+
+  useEffect(() => {
+    const params = new URLSearchParams();
+    params.set("tab", tab);
+    if (filters.client_ip) params.set("client_ip", filters.client_ip);
+    if (filters.domain) {
+      params.set("domain", filters.domain);
+      params.set("domain_match", filters.domain_match);
+    }
+    if (filters.qtype) params.set("qtype", filters.qtype);
+    if (filters.rcode) params.set("rcode", filters.rcode);
+    if (filters.min_latency_ms) params.set("min_latency_ms", filters.min_latency_ms);
+    if (filters.max_latency_ms) params.set("max_latency_ms", filters.max_latency_ms);
+    window.history.replaceState(null, "", `?${params.toString()}`);
+  }, [tab, filters]);
+
+  const handleDrillDown = (partial: Partial<SearchFilters>) => {
+    setFilters({
+      client_ip: partial.client_ip ?? "",
+      domain: partial.domain ?? "",
+      domain_match: partial.domain_match ?? "prefix",
+      qtype: partial.qtype ?? "",
+      rcode: partial.rcode ?? "",
+      min_latency_ms: partial.min_latency_ms ?? "",
+      max_latency_ms: partial.max_latency_ms ?? "",
+    });
+    setTab("search");
+  };
 
   return (
     <main className="container">
       <header className="header">
         <div>
-          <h1 style={{ margin: 0 }}>DNS Monitoring Dashboard</h1>
-          <p className="muted" style={{ margin: "0.25rem 0 0" }}>
+          <h1 style={{ margin: 0, fontSize: "1.45rem" }}>DNS Monitoring Dashboard</h1>
+          <p className="muted" style={{ margin: "0.2rem 0 0" }}>
             Explainable DNS Threat-Detection Platform
           </p>
         </div>
-        {loading ? (
-          <span className="badge badge-loading">Checking API...</span>
-        ) : error ? (
-          <span className="badge badge-error">API Unreachable</span>
-        ) : (
-          <span className={`badge ${health?.status === "ok" ? "badge-ok" : "badge-error"}`}>
-            API: {health?.status.toUpperCase()}
-          </span>
-        )}
+
+        <div className="header-controls">
+          <label htmlFor="theme-select" className="muted">
+            Theme:
+          </label>
+          <select
+            id="theme-select"
+            className="select"
+            value={theme}
+            onChange={(e) => setTheme(e.target.value as ThemeMode)}
+          >
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+            <option value="system">System</option>
+          </select>
+
+          {healthError ? (
+            <span className="badge badge-error" role="alert">
+              API Unreachable
+            </span>
+          ) : health ? (
+            <span
+              className={`badge ${health.status === "ok" ? "badge-ok" : "badge-error"}`}
+              role="status"
+            >
+              API: {health.status.toUpperCase()} ({health.database})
+            </span>
+          ) : (
+            <span className="badge badge-warn">Checking API...</span>
+          )}
+        </div>
       </header>
 
-      <section className="card">
-        <h2 style={{ marginTop: 0 }}>Platform Health</h2>
-        {loading && <p className="muted">Connecting to {API_URL}/health...</p>}
-        {error && (
-          <p role="alert" style={{ color: "#fca5a5" }}>
-            Could not reach backend API ({API_URL}/health): {error}
-          </p>
-        )}
-        {health && (
-          <div className="grid">
-            <div>
-              <div className="muted">Service</div>
-              <strong>{health.service}</strong>
-            </div>
-            <div>
-              <div className="muted">Version</div>
-              <strong>{health.version}</strong>
-            </div>
-            <div>
-              <div className="muted">Database</div>
-              <strong>{health.database}</strong>
-            </div>
-            <div>
-              <div className="muted">Overall Status</div>
-              <strong>{health.status}</strong>
-            </div>
-          </div>
-        )}
-      </section>
+      <nav className="tabs" role="tablist" aria-label="Dashboard sections">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "overview"}
+          className="tab-btn"
+          onClick={() => setTab("overview")}
+        >
+          Overview
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "live"}
+          className="tab-btn"
+          onClick={() => setTab("live")}
+        >
+          Live Stream
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "search"}
+          className="tab-btn"
+          onClick={() => setTab("search")}
+        >
+          Search &amp; Export
+        </button>
+      </nav>
 
-      <section className="card">
-        <h2 style={{ marginTop: 0 }}>Phase 1 Foundation</h2>
-        <p className="muted">
-          Monorepo scaffold active. Live DNS ingestion, real-time query streams, and threat
-          detectors will roll out in Phases 2–12.
-        </p>
-      </section>
+      {tab === "overview" && <OverviewPanel onDrillDown={handleDrillDown} />}
+      {tab === "live" && <LiveStreamPanel onSelectEvent={setSelectedEvent} />}
+      {tab === "search" && (
+        <SearchPanel
+          filters={filters}
+          onChangeFilters={setFilters}
+          onSelectEvent={setSelectedEvent}
+        />
+      )}
+
+      <QueryDetailModal event={selectedEvent} onClose={() => setSelectedEvent(null)} />
     </main>
   );
 }

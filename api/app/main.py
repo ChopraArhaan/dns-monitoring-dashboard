@@ -10,22 +10,29 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
 from app.db.session import AsyncSessionLocal, get_db
+from app.routers.analytics import router as analytics_router
+from app.routers.events import router as events_router
 from app.routers.ingest import router as ingest_router
 from app.routers.metrics import router as metrics_router
+from app.routers.stream import router as stream_router
+from app.routers.views import router as views_router
 from app.schemas.health import HealthResponse, VersionResponse
 from app.services.ingestion import IngestionService
 from app.services.maintenance import MaintenanceScheduler
+from app.services.stream import StreamBroadcaster
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Create and configure the FastAPI application."""
     cfg = settings or get_settings()
 
+    stream_broadcaster = StreamBroadcaster()
     ingestion_service = IngestionService(
         session_factory=AsyncSessionLocal,
         queue_maxsize=cfg.ingest_queue_maxsize,
         batch_size=cfg.ingest_batch_size,
         flush_interval_s=cfg.ingest_flush_interval_s,
+        broadcaster=stream_broadcaster,
     )
     maintenance_scheduler = MaintenanceScheduler(
         session_factory=AsyncSessionLocal,
@@ -52,6 +59,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     application.state.settings = cfg
+    application.state.stream_broadcaster = stream_broadcaster
     application.state.ingestion_service = ingestion_service
     application.state.maintenance_scheduler = maintenance_scheduler
 
@@ -65,6 +73,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     application.include_router(ingest_router)
     application.include_router(metrics_router)
+    application.include_router(stream_router)
+    application.include_router(analytics_router)
+    application.include_router(events_router)
+    application.include_router(views_router)
 
     @application.get("/health", response_model=HealthResponse, tags=["system"])
     async def health(db: AsyncSession = Depends(get_db)) -> HealthResponse:

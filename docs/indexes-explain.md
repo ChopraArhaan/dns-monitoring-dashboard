@@ -15,6 +15,7 @@
 | `ix_dns_events_qname_ts` | `(qname_norm, timestamp)` | Domain lookup history & passive-DNS pivoting |
 | `ix_dns_events_rcode_ts` | `(rcode, timestamp)` | NXDOMAIN rate & failure spike queries |
 | `ix_dns_events_qtype_ts` | `(qtype, timestamp)` | TXT / ANY / record-type distribution |
+| `ix_dns_events_latency_ts` | `(latency_ms, timestamp)` | Latency-range filter queries in Search & Export |
 
 ### Illustrative `EXPLAIN` Plans (PostgreSQL 16)
 

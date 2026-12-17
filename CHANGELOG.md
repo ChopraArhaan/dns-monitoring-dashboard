@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (Phase 3)
+- SSE live DNS query stream (`/api/v1/stream/events`) with server-side filters, `Last-Event-ID` resume, heartbeat, and bounded per-client buffer overflow reporting (`#13`).
+- Virtualized live query table (`@tanstack/react-virtual`), pause/resume, overflow badge, and exponential-backoff auto-reconnect (`#13`).
+- Rollup-backed overview analytics endpoint (`/api/v1/analytics/overview`) and Recharts visualizations (volume/NXDOMAIN area chart, qtype bar chart, KPI cards, pipeline health, top domains/clients/TLDs, and honest Geo/ASN empty state) (`#14`).
+- Parameterized search (`/api/v1/events/search`), single-query detail (`/api/v1/events/{event_id}`), streamed CSV/JSON export with 10k row cap + truncation notice (`/api/v1/events/export`), URL-synced filters, server-side `SavedView` CRUD (`/api/v1/views` + migration `0003`), dark/light/system themes, and Playwright e2e smoke tests (`#15`).
+- Carry-over fixes: scheduled `MaintenanceScheduler`, cross-day idempotency test, and clarified `docs/benchmarks.md` / `docs/indexes-explain.md`.
+
 ### Added (Phase 2)
 - Hardened UDP/TCP port 53 DNS parser with bounds checking, compression pointer loop protection, TCP stream reassembly, EDNS0/flags extraction, IDNA domain normalization, and TTL-bounded query/response pairing (`#9`).
 - Hypothesis fuzz tests and malformed DNS packet corpus (`#9`).

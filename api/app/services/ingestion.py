@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models.client import Client
 from app.models.dns_event import DnsEvent
+from app.services.stream import StreamBroadcaster
 
 logger = logging.getLogger("dns_api.ingestion")
 
@@ -46,11 +47,13 @@ class IngestionService:
         queue_maxsize: int = 10_000,
         batch_size: int = 200,
         flush_interval_s: float = 1.0,
+        broadcaster: StreamBroadcaster | None = None,
     ) -> None:
         self._session_factory = session_factory
         self._queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=max(1, queue_maxsize))
         self._batch_size = max(1, batch_size)
         self._flush_interval_s = max(0.05, flush_interval_s)
+        self._broadcaster = broadcaster
         self.metrics = PipelineMetrics()
         self._worker_task: asyncio.Task[None] | None = None
         self._stop_event = asyncio.Event()
@@ -78,6 +81,8 @@ class IngestionService:
             except asyncio.QueueFull:
                 self.metrics.dropped += 1
                 dropped += 1
+        if accepted > 0 and self._broadcaster is not None:
+            self._broadcaster.publish(items[:accepted])
         return accepted, dropped
 
     async def flush_once(self) -> int:

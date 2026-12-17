@@ -104,6 +104,14 @@ jobs:
           ROW_COUNT=$(docker compose exec -T postgres psql -U dns_user -d dns_monitor -tAc "SELECT count(*) FROM dns_events;")
           echo "Inserted dns_events rows: $ROW_COUNT"
           test "$ROW_COUNT" -ge 10
+      - name: Run Playwright e2e smoke test against Compose stack
+        working-directory: frontend
+        env:
+          PLAYWRIGHT_BASE_URL: http://localhost:3000
+        run: |
+          npm ci
+          npx playwright install chromium --with-deps
+          npx playwright test
       - name: Tear down stack
         if: always()
         run: docker compose down -v

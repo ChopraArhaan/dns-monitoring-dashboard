@@ -6,6 +6,7 @@ import argparse
 import logging
 import sys
 import time
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal, cast
 
@@ -60,7 +61,12 @@ def _run_simulate(
     output_pcap: Path | None,
     settings: SensorSettings,
 ) -> int:
-    events = simulate_events(profile=profile, count=count, seed=seed)
+    events = simulate_events(
+        profile=profile,
+        count=count,
+        seed=seed,
+        start_time=datetime.now(UTC) - timedelta(minutes=5),
+    )
     if output_pcap is not None:
         pkt_count = write_events_pcap(events, output_pcap)
         logger.info("Wrote %d packets to %s", pkt_count, output_pcap)
@@ -83,7 +89,12 @@ def _run_scenario(
     output_pcap: Path | None,
     settings: SensorSettings,
 ) -> int:
-    events = generate_scenario(scenario_type=scenario_type, count=count, seed=seed)
+    events = generate_scenario(
+        scenario_type=scenario_type,
+        count=count,
+        seed=seed,
+        start_time=datetime.now(UTC) - timedelta(minutes=5),
+    )
     if output_pcap is not None:
         pkt_count = write_events_pcap(events, output_pcap)
         logger.info("Wrote %d scenario packets to %s", pkt_count, output_pcap)

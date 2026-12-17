@@ -24,9 +24,9 @@ This roadmap tracks the evolution of `ChopraArhaan/dns-monitoring-dashboard` fro
 
 ## Phase 3 – Core dashboard & real-time UX
 **Done when:** a user can investigate any query within 3 clicks.
-- [ ] #13 Add WebSocket/SSE live DNS query stream with pause/resume and filters
-- [ ] #14 Build core overview KPIs and analytics charts
-- [ ] #15 Implement search, multi-criteria filters, saved views, themes, and CSV/JSON export
+- [x] #13 Add WebSocket/SSE live DNS query stream with pause/resume and filters
+- [x] #14 Build core overview KPIs and analytics charts
+- [x] #15 Implement search, multi-criteria filters, saved views, themes, and CSV/JSON export
 
 ## Phase 4 – Detection engine v1, rule-based & statistical
 - [ ] #16 Design pluggable Detector interface and explainable Finding schema
