@@ -1,0 +1,43 @@
+import { expect, test } from "@playwright/test";
+
+test("overview -> drill-down -> query detail, live stream, and dark/light themes", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "DNS Monitoring Dashboard" })).toBeVisible();
+  await expect(page.getByText(/API: OK/i)).toBeVisible({ timeout: 10_000 });
+
+  // Capture Overview (dark theme)
+  await page.screenshot({ path: "e2e/screenshots/01-overview-dark.png", fullPage: true });
+
+  // Switch to Light theme and capture
+  await page.getByLabel("Theme:").selectOption("light");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.screenshot({ path: "e2e/screenshots/02-overview-light.png", fullPage: true });
+
+  // Switch back to Dark and check Live Stream
+  await page.getByLabel("Theme:").selectOption("dark");
+  await page.getByRole("tab", { name: "Live Stream" }).click();
+  await expect(page.getByRole("button", { name: /Pause Stream/i })).toBeVisible();
+  await page.screenshot({ path: "e2e/screenshots/03-live-stream.png", fullPage: true });
+
+  // Navigate to Search & Export (or drill down from Overview)
+  await page.getByRole("tab", { name: "Overview" }).click();
+  const firstDomainBtn = page.locator("table button.link-btn").first();
+  if ((await firstDomainBtn.count()) > 0) {
+    await firstDomainBtn.click();
+  } else {
+    await page.getByRole("tab", { name: "Search & Export" }).click();
+  }
+
+  await expect(page.getByLabel("Domain filter")).toBeVisible();
+  await page.screenshot({ path: "e2e/screenshots/04-search.png", fullPage: true });
+
+  // Click first search row to open Query Detail drawer (3rd click)
+  const firstRow = page.locator("tbody tr.clickable").first();
+  if ((await firstRow.count()) > 0) {
+    await firstRow.click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.screenshot({ path: "e2e/screenshots/05-query-detail.png", fullPage: true });
+  }
+});

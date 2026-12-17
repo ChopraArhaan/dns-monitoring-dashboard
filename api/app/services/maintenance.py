@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import logging
 from collections import Counter
 from datetime import UTC, datetime, timedelta
@@ -9,7 +11,7 @@ from typing import Any, cast
 
 from sqlalchemy import delete, select, text
 from sqlalchemy.engine import CursorResult
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models.alert import Alert
 from app.models.dns_event import DnsEvent
@@ -187,3 +189,64 @@ async def compute_rollups(
 
     await session.commit()
     return written
+
+
+class MaintenanceScheduler:
+    """Periodic background scheduler for partitions, rollups, and retention."""
+
+    def __init__(
+        self,
+        *,
+        session_factory: async_sessionmaker[AsyncSession],
+        interval_s: float = 60.0,
+        events_days: int = 30,
+        alerts_days: int = 90,
+        rollups_days: int = 180,
+    ) -> None:
+        self._session_factory = session_factory
+        self._interval_s = max(1.0, interval_s)
+        self._events_days = events_days
+        self._alerts_days = alerts_days
+        self._rollups_days = rollups_days
+        self._task: asyncio.Task[None] | None = None
+        self._stop_event = asyncio.Event()
+        self.runs: int = 0
+
+    async def run_once(self) -> None:
+        """Execute one full maintenance cycle (partitions, rollups, retention)."""
+        async with self._session_factory() as session:
+            await ensure_partitions(session, days_ahead=7)
+            await compute_rollups(session, granularity="1m", lookback_minutes=60)
+            await compute_rollups(session, granularity="1h", lookback_minutes=120)
+            await enforce_retention(
+                session,
+                events_days=self._events_days,
+                alerts_days=self._alerts_days,
+                rollups_days=self._rollups_days,
+            )
+        self.runs += 1
+
+    async def _loop(self) -> None:
+        while not self._stop_event.is_set():
+            try:
+                await self.run_once()
+            except asyncio.CancelledError:
+                break
+            except Exception as exc:
+                logger.exception("Maintenance cycle failed: %s", exc)
+            with contextlib.suppress(asyncio.TimeoutError):
+                await asyncio.wait_for(self._stop_event.wait(), timeout=self._interval_s)
+
+    def start(self) -> None:
+        """Start the background maintenance loop."""
+        if self._task is None or self._task.done():
+            self._stop_event.clear()
+            self._task = asyncio.create_task(self._loop())
+
+    async def stop(self) -> None:
+        """Stop the background maintenance loop gracefully."""
+        self._stop_event.set()
+        if self._task is not None:
+            with contextlib.suppress(asyncio.CancelledError):
+                await self._task
+            self._task = None
