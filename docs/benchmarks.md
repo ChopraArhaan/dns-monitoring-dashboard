@@ -11,10 +11,10 @@ Measured on **2026-12-11** on the development machine.
 
 ## Results
 
-| Benchmark | Workload | Elapsed Time | Sustained Throughput |
-| :--- | :--- | :---: | :---: |
-| **Parse + Pair (Wire DNS)** | 5,000 query/response pairs (10,000 packets) | `0.119s` | **41,987.1 events/sec** (`83,974.1 packets/sec`) |
-| **End-to-End Ingestion** | 2,000 events (4×500 gzipped NDJSON batches → FastAPI → `asyncio.Queue` → bulk insert + client upsert) | `0.533s` | **3,753.1 events/sec** |
+| Benchmark | DB / Backend | Hardware | Workload | Elapsed Time | Sustained Throughput |
+| :--- | :--- | :--- | :--- | :---: | :---: |
+| **Parse + Pair (Wire DNS)** | In-memory (no DB) | Windows 10, Intel64 Family 6 Model 183 Stepping 1, Python 3.11.0 | 5,000 query/response pairs (10,000 packets) | `0.119s` | **41,987.1 events/sec** (`83,974.1 packets/sec`) |
+| **End-to-End Ingestion** | In-memory SQLite (`sqlite+aiosqlite:///:memory:`) via FastAPI `ASGITransport` | Windows 10, Intel64 Family 6 Model 183 Stepping 1, Python 3.11.0 | 2,000 events (4×500 gzipped NDJSON batches → FastAPI → `asyncio.Queue` → bulk insert + client upsert) | `0.533s` | **3,753.1 events/sec** |
 
 ## Methodology
 

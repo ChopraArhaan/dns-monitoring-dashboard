@@ -16,7 +16,9 @@
 | `ix_dns_events_rcode_ts` | `(rcode, timestamp)` | NXDOMAIN rate & failure spike queries |
 | `ix_dns_events_qtype_ts` | `(qtype, timestamp)` | TXT / ANY / record-type distribution |
 
-### Example `EXPLAIN` Plans (PostgreSQL 16)
+### Illustrative `EXPLAIN` Plans (PostgreSQL 16)
+
+> **Note:** The plans below are **illustrative expected plans** based on PostgreSQL 16 range-partitioning and composite index definitions. Live `EXPLAIN (ANALYZE, BUFFERS)` output can be captured against a running Compose `postgres` container with `docker compose exec postgres psql -U dns_user -d dns_monitor -c "EXPLAIN (ANALYZE, BUFFERS) ..."`.
 
 1. **Client activity over last 24h (`ix_dns_events_client_ts`):**
 ```sql

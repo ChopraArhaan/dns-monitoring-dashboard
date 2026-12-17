@@ -14,6 +14,7 @@ from app.routers.ingest import router as ingest_router
 from app.routers.metrics import router as metrics_router
 from app.schemas.health import HealthResponse, VersionResponse
 from app.services.ingestion import IngestionService
+from app.services.maintenance import MaintenanceScheduler
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -26,13 +27,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         batch_size=cfg.ingest_batch_size,
         flush_interval_s=cfg.ingest_flush_interval_s,
     )
+    maintenance_scheduler = MaintenanceScheduler(
+        session_factory=AsyncSessionLocal,
+        interval_s=60.0,
+        events_days=cfg.retention_events_days,
+        alerts_days=cfg.retention_alerts_days,
+        rollups_days=cfg.retention_rollups_days,
+    )
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncGenerator[None, None]:
         application.state.ingestion_service.start()
+        application.state.maintenance_scheduler.start()
         try:
             yield
         finally:
+            await application.state.maintenance_scheduler.stop()
             await application.state.ingestion_service.stop()
 
     application = FastAPI(
@@ -43,6 +53,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     application.state.settings = cfg
     application.state.ingestion_service = ingestion_service
+    application.state.maintenance_scheduler = maintenance_scheduler
 
     application.add_middleware(
         CORSMiddleware,

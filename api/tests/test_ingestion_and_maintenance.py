@@ -15,7 +15,7 @@ from app.db.session import create_engine_and_sessionmaker
 from app.main import create_app
 from app.models import Alert, Client, DnsEvent, DnsRollup1h, DnsRollup1m
 from app.services.ingestion import IngestionService
-from app.services.maintenance import compute_rollups, enforce_retention
+from app.services.maintenance import MaintenanceScheduler, compute_rollups, enforce_retention
 
 
 def _sample_event(
@@ -218,3 +218,51 @@ async def test_rollups_and_retention(db_session: AsyncSession) -> None:
     ret = await enforce_retention(db_session, events_days=30, alerts_days=90, rollups_days=180)
     assert ret["deleted_events"] == 1
     assert ret["deleted_alerts"] == 1
+
+
+@pytest.mark.asyncio
+async def test_idempotency_across_daily_partitions_and_scheduler() -> None:
+    """Events spanning different daily timestamps deduplicate cleanly and scheduler runs."""
+    engine, session_factory = create_engine_and_sessionmaker("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+
+    svc = IngestionService(session_factory=session_factory, queue_maxsize=50, batch_size=10)
+    day1 = datetime.now(UTC) - timedelta(days=1)
+    day2 = datetime.now(UTC)
+    ev1 = {
+        "event_id": "cross-day-1",
+        "timestamp": day1,
+        "client_ip": "10.0.0.10",
+        "qname": "day1.example.com",
+        "qname_raw": "day1.example.com",
+        "qname_norm": "day1.example.com",
+        "qtype": "A",
+        "rcode": "NOERROR",
+        "protocol": "UDP",
+        "latency_ms": 11.0,
+        "status": "paired",
+        "sensor_id": "test",
+    }
+    ev2 = {
+        **ev1,
+        "event_id": "cross-day-2",
+        "timestamp": day2,
+        "qname": "day2.example.com",
+        "qname_raw": "day2.example.com",
+        "qname_norm": "day2.example.com",
+    }
+
+    svc.enqueue_batch([ev1, ev2])
+    assert await svc.flush_once() == 2
+
+    # Replay same events across both days -> 0 inserted, 2 deduplicated
+    svc.enqueue_batch([ev1, ev2])
+    assert await svc.flush_once() == 0
+    assert svc.metrics.deduplicated == 2
+
+    scheduler = MaintenanceScheduler(session_factory=session_factory, interval_s=60.0)
+    await scheduler.run_once()
+    assert scheduler.runs == 1
+
+    await engine.dispose()
