@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import csv
-import fnmatch
 import io
 import json
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
@@ -24,10 +23,25 @@ router = APIRouter(prefix="/api/v1/events", tags=["events"])
 MAX_SEARCH_DAYS = 30
 EXPORT_ROW_CAP = 10_000
 SAFE_PATTERN_CHARS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789.-_*?^$")
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 
 
-def _build_safe_domain_matcher(pattern: str) -> Callable[[str], bool]:
-    """Build a linear-time, ReDoS-free domain pattern matcher (anchors ^/$ and globs */?)."""
+def sanitize_csv_cell(value: Any) -> Any:
+    """Neutralize CSV formula injection (CWE-1236) on string cells."""
+    if not isinstance(value, str):
+        return value
+    if value.startswith(FORMULA_PREFIXES):
+        return "'" + value
+    return value
+
+
+def _escape_like(text: str) -> str:
+    """Escape SQL LIKE wildcards (\\, %, _) for literal matching."""
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _pattern_to_sql_like(pattern: str) -> str:
+    """Validate pattern and translate anchors (^/$) and globs (*, ?) to SQL LIKE."""
     if len(pattern) > 128:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -44,17 +58,21 @@ def _build_safe_domain_matcher(pattern: str) -> Callable[[str], bool]:
     core = pattern[1:] if anchored_start else pattern
     core = core[:-1] if anchored_end and core.endswith("$") else core
 
-    if "*" in core or "?" in core:
-        glob_pat = f"{'' if anchored_start else '*'}{core}{'' if anchored_end else '*'}"
-        return lambda value: fnmatch.fnmatchcase(value.lower(), glob_pat)
+    escaped_parts: list[str] = []
+    for ch in core:
+        if ch == "*":
+            escaped_parts.append("%")
+        elif ch == "?":
+            escaped_parts.append("_")
+        elif ch in ("\\", "%", "_"):
+            escaped_parts.append("\\" + ch)
+        else:
+            escaped_parts.append(ch)
 
-    if anchored_start and anchored_end:
-        return lambda value: value.lower() == core
-    if anchored_start:
-        return lambda value: value.lower().startswith(core)
-    if anchored_end:
-        return lambda value: value.lower().endswith(core)
-    return lambda value: core in value.lower()
+    like_body = "".join(escaped_parts)
+    prefix = "" if anchored_start else "%"
+    suffix = "" if anchored_end else "%"
+    return f"{prefix}{like_body}{suffix}"
 
 
 def _serialize_event(ev: DnsEvent) -> dict[str, Any]:
@@ -95,7 +113,7 @@ def _build_filtered_query(
     max_latency_ms: float | None,
     start_time: datetime | None,
     end_time: datetime | None,
-) -> tuple[Any, Callable[[str], bool] | None]:
+) -> Any:
     now = datetime.now(UTC)
     effective_end = end_time or now
     effective_start = start_time or (effective_end - timedelta(hours=24))
@@ -130,17 +148,18 @@ def _build_filtered_query(
     if max_latency_ms is not None:
         stmt = stmt.where(DnsEvent.latency_ms <= max_latency_ms)
 
-    domain_matcher: Callable[[str], bool] | None = None
     if domain:
         clean_dom = domain.strip().lower()
         if domain_match == "exact":
             stmt = stmt.where(DnsEvent.qname_norm == clean_dom)
         elif domain_match == "prefix":
-            stmt = stmt.where(DnsEvent.qname_norm.startswith(clean_dom))
+            like_expr = f"{_escape_like(clean_dom)}%"
+            stmt = stmt.where(DnsEvent.qname_norm.like(like_expr, escape="\\"))
         else:
-            domain_matcher = _build_safe_domain_matcher(clean_dom)
+            like_expr = _pattern_to_sql_like(clean_dom)
+            stmt = stmt.where(DnsEvent.qname_norm.like(like_expr, escape="\\"))
 
-    return stmt.order_by(DnsEvent.timestamp.desc()), domain_matcher
+    return stmt.order_by(DnsEvent.timestamp.desc())
 
 
 @router.get("/search", response_model=EventSearchResponse)
@@ -158,8 +177,8 @@ async def search_events(
     offset: int = Query(default=0, ge=0),
     db: AsyncSession = Depends(get_db),
 ) -> EventSearchResponse:
-    """Search DNS events with parameterized filters and enforced limits."""
-    stmt, domain_matcher = _build_filtered_query(
+    """Search DNS events with parameterized SQL filters and enforced limits."""
+    stmt = _build_filtered_query(
         client_ip=client_ip,
         domain=domain,
         domain_match=domain_match,
@@ -170,19 +189,6 @@ async def search_events(
         start_time=start_time,
         end_time=end_time,
     )
-
-    if domain_matcher is not None:
-        # Safe bounded linear-time pattern evaluation over capped window
-        candidates = (await db.execute(stmt.limit(EXPORT_ROW_CAP))).scalars().all()
-        matched = [ev for ev in candidates if domain_matcher(ev.qname_norm or ev.qname)]
-        total = len(matched)
-        page = matched[offset : offset + limit]
-        return EventSearchResponse(
-            items=[_serialize_event(ev) for ev in page],
-            total=total,
-            limit=limit,
-            offset=offset,
-        )
 
     count_stmt = select(func.count()).select_from(stmt.order_by(None).subquery())
     total = int((await db.execute(count_stmt)).scalar_one() or 0)
@@ -209,8 +215,8 @@ async def export_events(
     end_time: datetime | None = Query(default=None),
     db: AsyncSession = Depends(get_db),
 ) -> StreamingResponse:
-    """Stream filtered DNS events as CSV or JSON with a hard row cap."""
-    stmt, domain_matcher = _build_filtered_query(
+    """Stream filtered DNS events as CSV (formula-safe) or JSON with a hard row cap."""
+    stmt = _build_filtered_query(
         client_ip=client_ip,
         domain=domain,
         domain_match=domain_match,
@@ -223,9 +229,6 @@ async def export_events(
     )
 
     rows = (await db.execute(stmt.limit(EXPORT_ROW_CAP + 1))).scalars().all()
-    if domain_matcher is not None:
-        rows = [ev for ev in rows if domain_matcher(ev.qname_norm or ev.qname)]
-
     truncated = len(rows) > EXPORT_ROW_CAP
     capped = rows[:EXPORT_ROW_CAP]
 
@@ -275,16 +278,16 @@ async def export_events(
         for ev in capped:
             writer.writerow(
                 [
-                    ev.event_id,
+                    sanitize_csv_cell(ev.event_id),
                     ev.timestamp.isoformat(),
-                    ev.client_ip,
-                    ev.qname_norm or ev.qname,
-                    ev.qtype,
-                    ev.rcode,
-                    ev.protocol,
+                    sanitize_csv_cell(ev.client_ip),
+                    sanitize_csv_cell(ev.qname_norm or ev.qname),
+                    sanitize_csv_cell(ev.qtype),
+                    sanitize_csv_cell(ev.rcode),
+                    sanitize_csv_cell(ev.protocol),
                     ev.latency_ms if ev.latency_ms is not None else "",
-                    ev.status,
-                    ev.sensor_id,
+                    sanitize_csv_cell(ev.status),
+                    sanitize_csv_cell(ev.sensor_id),
                 ]
             )
             yield buf.getvalue()

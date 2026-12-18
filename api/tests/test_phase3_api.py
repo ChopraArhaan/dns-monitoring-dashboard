@@ -185,13 +185,23 @@ async def test_search_detail_and_export(seeded_client: AsyncClient) -> None:
     r_404 = await seeded_client.get("/api/v1/events/does-not-exist")
     assert r_404.status_code == 404
 
-    # CSV export
+    # CSV export + formula injection neutralization
     r_csv = await seeded_client.get("/api/v1/events/export?format=csv&qtype=TXT")
     assert r_csv.status_code == 200
     assert r_csv.headers["X-Export-Truncated"] == "false"
     csv_rows = list(csv.DictReader(io.StringIO(r_csv.text)))
     assert len(csv_rows) == 1
     assert csv_rows[0]["qname_norm"] == "docs.github.com"
+
+    from app.routers.events import sanitize_csv_cell
+
+    assert sanitize_csv_cell("=CMD('calc')") == "'=CMD('calc')"
+    assert sanitize_csv_cell("+1+1") == "'+1+1"
+    assert sanitize_csv_cell("-1+1") == "'-1+1"
+    assert sanitize_csv_cell("@SUM(A1)") == "'@SUM(A1)"
+    assert sanitize_csv_cell("\t123") == "'\t123"
+    assert sanitize_csv_cell("\r123") == "'\r123"
+    assert sanitize_csv_cell("normal.example.com") == "normal.example.com"
 
     # JSON export
     r_json = await seeded_client.get("/api/v1/events/export?format=json")

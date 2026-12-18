@@ -31,6 +31,42 @@ jobs:
       - name: Pytest with coverage
         run: pytest --cov=app --cov-report=term-missing --cov-fail-under=80
 
+  api-postgres:
+    name: API (PostgreSQL Integration)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: dns_user
+          POSTGRES_PASSWORD: change_me_in_prod
+          POSTGRES_DB: dns_monitor
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: api
+    env:
+      DATABASE_URL: postgresql+asyncpg://dns_user:change_me_in_prod@localhost:5432/dns_monitor
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: api/pyproject.toml
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && pip install -e ".[dev]"
+      - name: Run Alembic migrations against PostgreSQL
+        run: alembic upgrade head
+      - name: Run pytest against PostgreSQL
+        run: pytest
+
   sensor:
     name: Sensor (Lint, Typecheck & Test)
     runs-on: ubuntu-latest
