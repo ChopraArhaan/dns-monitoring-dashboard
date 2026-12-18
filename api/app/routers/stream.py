@@ -55,7 +55,8 @@ async def stream_events(
                 try:
                     ev = await asyncio.wait_for(sub.queue.get(), timeout=heartbeat_s)
                     sse_id = ev.get("sse_id", 0)
-                    yield f"id: {sse_id}\nevent: dns_event\ndata: {json.dumps(ev)}\n\n"
+                    ev_type = ev.get("_sse_type", "dns_event")
+                    yield f"id: {sse_id}\nevent: {ev_type}\ndata: {json.dumps(ev)}\n\n"
                 except TimeoutError:
                     yield ": heartbeat\n\n"
         finally:

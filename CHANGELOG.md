@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (Phase 4)
+- Pluggable `Detector` interface, `Finding` schema, `BoundedDetectionState` (LRU/TTL), YAML config (`api/detection_rules.yaml`) with hot-reload, and `DetectionWorker` with cooldown deduplication (`#16`).
+- Reusable lexical scoring (`shannon_entropy`, `char_ngram_score`), 7 rule-based/statistical detectors (`nxdomain_burst`, `query_rate_spike`, `suspicious_tld`, `long_label_depth`, `record_abuse`, `blocklist_match`, `entropy_ngram`), and labeled evaluation corpus (`#17`).
+- Alerts CRUD/triage API (`/api/v1/alerts`), allowlist & hosts/text blocklist import APIs, `AlertsPanel` UI with explainability drawer, evidence drill-down, false-positive allowlisting, and Overview open-alerts widget (`#18`).
+- Carry-over fixes: SQL `LIKE` + `pg_trgm` migration (`0004`), CSV formula injection sanitization, PostgreSQL CI service job, and Vitest SSE/URL-sync tests.
+
 ### Added (Phase 3)
 - SSE live DNS query stream (`/api/v1/stream/events`) with server-side filters, `Last-Event-ID` resume, heartbeat, and bounded per-client buffer overflow reporting (`#13`).
 - Virtualized live query table (`@tanstack/react-virtual`), pause/resume, overflow badge, and exponential-backoff auto-reconnect (`#13`).

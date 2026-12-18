@@ -15,6 +15,7 @@ Measured on **2026-12-11** on the development machine.
 | :--- | :--- | :--- | :--- | :---: | :---: |
 | **Parse + Pair (Wire DNS)** | In-memory (no DB) | Windows 10, Intel64 Family 6 Model 183 Stepping 1, Python 3.11.0 | 5,000 query/response pairs (10,000 packets) | `0.119s` | **41,987.1 events/sec** (`83,974.1 packets/sec`) |
 | **End-to-End Ingestion** | In-memory SQLite (`sqlite+aiosqlite:///:memory:`) via FastAPI `ASGITransport` | Windows 10, Intel64 Family 6 Model 183 Stepping 1, Python 3.11.0 | 2,000 events (4×500 gzipped NDJSON batches → FastAPI → `asyncio.Queue` → bulk insert + client upsert) | `0.533s` | **3,753.1 events/sec** |
+| **Detection Engine v1 (All 7 Detectors)** | In-memory (no DB) | Windows 10, Intel64 Family 6 Model 183 Stepping 1, Python 3.11.0 | 5,000 events evaluated through `DetectorRegistry.evaluate_event` (`detection_rules.yaml`) | `0.075s` | **66,685.8 events/sec** (`15.00 µs/event`) |
 
 ## Methodology
 

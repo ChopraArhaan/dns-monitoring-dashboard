@@ -39,5 +39,22 @@ test("overview -> drill-down -> query detail, live stream, and dark/light themes
     await firstRow.click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await page.screenshot({ path: "e2e/screenshots/05-query-detail.png", fullPage: true });
+    await page.getByRole("button", { name: "Close query detail" }).click();
+  }
+
+  // Alerts tab: inspect alert explainability and triage status
+  await page.getByRole("tab", { name: "Alerts" }).click();
+  await expect(page.getByLabel("Status:")).toBeVisible();
+  await page.screenshot({ path: "e2e/screenshots/06-alerts.png", fullPage: true });
+
+  const firstAlertRow = page.locator("tbody tr.clickable").first();
+  if ((await firstAlertRow.count()) > 0) {
+    await firstAlertRow.click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(page.getByText("Why This Fired (Explainability)")).toBeVisible();
+    await page.screenshot({ path: "e2e/screenshots/07-alert-detail.png", fullPage: true });
+    await page.getByRole("button", { name: "Investigating" }).click();
+    await page.getByRole("button", { name: "Close alert detail" }).click();
+    await expect(page.locator("tbody tr.clickable").first()).toContainText("investigating");
   }
 });

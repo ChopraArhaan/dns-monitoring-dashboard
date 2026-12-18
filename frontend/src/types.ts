@@ -1,5 +1,35 @@
 export type ThemeMode = "dark" | "light" | "system";
-export type ActiveTab = "overview" | "live" | "search";
+export type ActiveTab = "overview" | "alerts" | "live" | "search";
+
+export type AlertStatus = "new" | "investigating" | "resolved" | "false_positive";
+
+export interface AlertItem {
+  id: number;
+  created_at: string;
+  detector_id: string;
+  severity: number;
+  confidence: number;
+  status: AlertStatus;
+  title: string;
+  client_ip: string | null;
+  domain: string | null;
+  reasons: string[];
+  features: Record<string, unknown>;
+  evidence_event_ids: string[];
+  occurrence_count: number;
+  first_seen: string;
+  last_seen: string;
+  window_seconds: number;
+  mitre_technique: string | null;
+  updated_by: string | null;
+  updated_at: string | null;
+}
+
+export interface AlertSummary {
+  total_open: number;
+  highest_severity: number;
+  by_status: Record<string, number>;
+}
 
 export interface HealthData {
   status: "ok" | "degraded";

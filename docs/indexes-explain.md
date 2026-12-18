@@ -16,6 +16,7 @@
 | `ix_dns_events_rcode_ts` | `(rcode, timestamp)` | NXDOMAIN rate & failure spike queries |
 | `ix_dns_events_qtype_ts` | `(qtype, timestamp)` | TXT / ANY / record-type distribution |
 | `ix_dns_events_latency_ts` | `(latency_ms, timestamp)` | Latency-range filter queries in Search & Export |
+| `ix_dns_events_qname_trgm` | `GIN (qname_norm gin_trgm_ops)` | SQL `LIKE` prefix/glob/substring domain search (`0004`) |
 
 ### Illustrative `EXPLAIN` Plans (PostgreSQL 16)
 

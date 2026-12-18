@@ -1,4 +1,7 @@
 import type {
+  AlertItem,
+  AlertStatus,
+  AlertSummary,
   DnsEventItem,
   HealthData,
   OverviewData,
@@ -92,4 +95,60 @@ export async function deleteSavedView(id: number): Promise<void> {
   if (!res.ok) {
     throw new Error(`HTTP ${res.status}`);
   }
+}
+
+export function fetchAlerts(paramsObj: {
+  status?: string;
+  detector_id?: string;
+  min_severity?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<{ items: AlertItem[]; total: number; limit: number; offset: number }> {
+  const params = new URLSearchParams();
+  if (paramsObj.status) params.set("status", paramsObj.status);
+  if (paramsObj.detector_id) params.set("detector_id", paramsObj.detector_id);
+  if (paramsObj.min_severity) params.set("min_severity", paramsObj.min_severity);
+  params.set("limit", String(paramsObj.limit ?? 50));
+  params.set("offset", String(paramsObj.offset ?? 0));
+  return getJson(`/api/v1/alerts?${params.toString()}`);
+}
+
+export function fetchAlertSummary(): Promise<AlertSummary> {
+  return getJson<AlertSummary>("/api/v1/alerts/summary");
+}
+
+export async function updateAlertStatus(
+  alertId: number,
+  status: AlertStatus,
+  addToAllowlist = false,
+): Promise<AlertItem> {
+  const res = await fetch(`${API_URL}/api/v1/alerts/${alertId}/status`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      status,
+      updated_by: "analyst",
+      add_to_allowlist: addToAllowlist,
+      allowlist_target: "domain",
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  return (await res.json()) as AlertItem;
+}
+
+export async function bulkUpdateAlertStatus(
+  alertIds: number[],
+  status: AlertStatus,
+): Promise<{ updated: number }> {
+  const res = await fetch(`${API_URL}/api/v1/alerts/bulk-status`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ alert_ids: alertIds, status, updated_by: "analyst" }),
+  });
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  return (await res.json()) as { updated: number };
 }
