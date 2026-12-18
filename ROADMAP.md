@@ -29,9 +29,9 @@ This roadmap tracks the evolution of `ChopraArhaan/dns-monitoring-dashboard` fro
 - [x] #15 Implement search, multi-criteria filters, saved views, themes, and CSV/JSON export
 
 ## Phase 4 – Detection engine v1, rule-based & statistical
-- [ ] #16 Design pluggable Detector interface and explainable Finding schema
-- [ ] #17 Implement statistical and rule-based detectors (NXDOMAIN bursts, spikes, TLDs, TXT/ANY, blocklists)
-- [ ] #18 Build Alerts table and UI with triage workflow and explainability drawer
+- [x] #16 Design pluggable Detector interface and explainable Finding schema
+- [x] #17 Implement statistical and rule-based detectors (NXDOMAIN bursts, spikes, TLDs, TXT/ANY, blocklists)
+- [x] #18 Build Alerts table and UI with triage workflow and explainability drawer
 
 ## Phase 5 – Advanced threat detection
 - [ ] #19 Implement DNS tunneling / exfiltration detector (iodine/dnscat2-style)

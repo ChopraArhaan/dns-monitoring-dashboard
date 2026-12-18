@@ -1,0 +1,71 @@
+# Detection Engine v1 Configuration
+# Hot-reloadable via POST /api/v1/detectors/reload
+
+cooldown_seconds: 300
+max_state_keys: 10000
+state_ttl_seconds: 3600
+
+allowlist:
+  domains:
+    - localhost
+    - internal.corp
+  clients: []
+  cidrs: []
+
+detectors:
+  nxdomain_burst:
+    enabled: true
+    severity: 70
+    window_seconds: 60
+    threshold: 8
+
+  query_rate_spike:
+    enabled: true
+    severity: 65
+    window_seconds: 60
+    min_queries: 25
+    spike_multiplier: 3.0
+
+  suspicious_tld:
+    enabled: true
+    severity: 55
+    tlds:
+      - top
+      - xyz
+      - tk
+      - ml
+      - ga
+      - cf
+      - gq
+      - pw
+      - click
+      - zip
+      - mov
+
+  long_label_depth:
+    enabled: true
+    severity: 68
+    max_label_length: 35
+    max_subdomain_depth: 5
+
+  record_abuse:
+    enabled: true
+    severity: 62
+    window_seconds: 60
+    threshold: 6
+    record_types:
+      - TXT
+      - "NULL"
+      - TYPE10
+      - ANY
+
+  blocklist_match:
+    enabled: true
+    severity: 90
+
+  entropy_ngram:
+    enabled: true
+    severity: 72
+    min_label_length: 12
+    entropy_threshold: 3.6
+    ngram_threshold: 0.60

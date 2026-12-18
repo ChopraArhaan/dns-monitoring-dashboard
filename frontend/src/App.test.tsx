@@ -121,4 +121,38 @@ describe("App", () => {
       expect(screen.getByLabelText("Domain filter")).toHaveValue("github.com");
     });
   });
+
+  it("syncs filters from URL search params and handles SSE reconnect/backoff", async () => {
+    window.history.replaceState(null, "", "?tab=search&domain=evil.example&rcode=NXDOMAIN");
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ items: [], total: 0, limit: 25, offset: 0 }), { status: 200 }),
+    );
+
+    class MockEventSource {
+      static instances: MockEventSource[] = [];
+      onopen: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      close = vi.fn();
+      addEventListener = vi.fn();
+      constructor(public url: string) {
+        MockEventSource.instances.push(this);
+      }
+    }
+    vi.stubGlobal("EventSource", MockEventSource);
+
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getByLabelText("Domain filter")).toHaveValue("evil.example");
+      expect(screen.getByLabelText("RCODE filter")).toHaveValue("NXDOMAIN");
+    });
+
+    fireEvent.click(screen.getByRole("tab", { name: "Live Stream" }));
+    expect(MockEventSource.instances.length).toBeGreaterThanOrEqual(1);
+    const es = MockEventSource.instances[0];
+    es.onerror?.();
+    await waitFor(() => {
+      expect(screen.getByText("Reconnecting...")).toBeInTheDocument();
+    });
+    vi.unstubAllGlobals();
+  });
 });

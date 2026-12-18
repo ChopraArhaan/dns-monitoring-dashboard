@@ -10,29 +10,36 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { fetchOverview, fetchPipelineStatus } from "../api";
-import type { OverviewData, PipelineStatus, SearchFilters } from "../types";
+import { fetchAlertSummary, fetchOverview, fetchPipelineStatus } from "../api";
+import type { AlertSummary, OverviewData, PipelineStatus, SearchFilters } from "../types";
 
 interface Props {
   onDrillDown: (partial: Partial<SearchFilters>) => void;
+  onOpenAlerts?: () => void;
 }
 
-export function OverviewPanel({ onDrillDown }: Props) {
+export function OverviewPanel({ onDrillDown, onOpenAlerts }: Props) {
   const [range, setRange] = useState<string>("1h");
   const [interval, setInterval] = useState<string>("1m");
   const [overview, setOverview] = useState<OverviewData | null>(null);
   const [pipeline, setPipeline] = useState<PipelineStatus | null>(null);
+  const [alertSummary, setAlertSummary] = useState<AlertSummary | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
-    Promise.all([fetchOverview(range, interval), fetchPipelineStatus()])
-      .then(([ov, pip]) => {
+    Promise.all([
+      fetchOverview(range, interval),
+      fetchPipelineStatus(),
+      fetchAlertSummary().catch(() => null),
+    ])
+      .then(([ov, pip, al]) => {
         if (!active) return;
         setOverview(ov);
         setPipeline(pip);
+        setAlertSummary(al);
         setError(null);
       })
       .catch((err: unknown) => {
@@ -123,6 +130,16 @@ export function OverviewPanel({ onDrillDown }: Props) {
                 <div className="kpi-value" style={{ fontSize: "1.05rem" }}>
                   Q: {pipeline.queue_depth} · Drops: {pipeline.dropped} · Lag:{" "}
                   {pipeline.lag_seconds}s
+                </div>
+              </div>
+            )}
+            {alertSummary && (
+              <div className="kpi-card">
+                <div className="muted">Open Alerts</div>
+                <div className="kpi-value" style={{ fontSize: "1.05rem" }}>
+                  <button type="button" className="link-btn" onClick={() => onOpenAlerts?.()}>
+                    {alertSummary.total_open} open (max sev {alertSummary.highest_severity})
+                  </button>
                 </div>
               </div>
             )}

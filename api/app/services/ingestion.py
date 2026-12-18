@@ -48,12 +48,14 @@ class IngestionService:
         batch_size: int = 200,
         flush_interval_s: float = 1.0,
         broadcaster: StreamBroadcaster | None = None,
+        detection_worker: Any | None = None,
     ) -> None:
         self._session_factory = session_factory
         self._queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=max(1, queue_maxsize))
         self._batch_size = max(1, batch_size)
         self._flush_interval_s = max(0.05, flush_interval_s)
         self._broadcaster = broadcaster
+        self._detection_worker = detection_worker
         self.metrics = PipelineMetrics()
         self._worker_task: asyncio.Task[None] | None = None
         self._stop_event = asyncio.Event()
@@ -81,8 +83,12 @@ class IngestionService:
             except asyncio.QueueFull:
                 self.metrics.dropped += 1
                 dropped += 1
-        if accepted > 0 and self._broadcaster is not None:
-            self._broadcaster.publish(items[:accepted])
+        if accepted > 0:
+            accepted_items = items[:accepted]
+            if self._broadcaster is not None:
+                self._broadcaster.publish(accepted_items)
+            if self._detection_worker is not None:
+                self._detection_worker.enqueue_events(accepted_items)
         return accepted, dropped
 
     async def flush_once(self) -> int:

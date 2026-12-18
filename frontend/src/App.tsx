@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { fetchHealth } from "./api";
+import { AlertsPanel } from "./components/AlertsPanel";
 import { LiveStreamPanel } from "./components/LiveStreamPanel";
 import { OverviewPanel } from "./components/OverviewPanel";
 import { QueryDetailModal } from "./components/QueryDetailModal";
@@ -21,7 +22,7 @@ function readInitialFilters(): SearchFilters {
 
 function readInitialTab(): ActiveTab {
   const t = new URLSearchParams(window.location.search).get("tab");
-  if (t === "live" || t === "search") return t;
+  if (t === "live" || t === "search" || t === "alerts") return t;
   return "overview";
 }
 
@@ -137,6 +138,15 @@ export default function App() {
         <button
           type="button"
           role="tab"
+          aria-selected={tab === "alerts"}
+          className="tab-btn"
+          onClick={() => setTab("alerts")}
+        >
+          Alerts
+        </button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={tab === "live"}
           className="tab-btn"
           onClick={() => setTab("live")}
@@ -154,7 +164,10 @@ export default function App() {
         </button>
       </nav>
 
-      {tab === "overview" && <OverviewPanel onDrillDown={handleDrillDown} />}
+      {tab === "overview" && (
+        <OverviewPanel onDrillDown={handleDrillDown} onOpenAlerts={() => setTab("alerts")} />
+      )}
+      {tab === "alerts" && <AlertsPanel onSelectEvent={setSelectedEvent} />}
       {tab === "live" && <LiveStreamPanel onSelectEvent={setSelectedEvent} />}
       {tab === "search" && (
         <SearchPanel

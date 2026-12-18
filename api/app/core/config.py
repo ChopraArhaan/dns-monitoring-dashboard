@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     retention_alerts_days: int = 90
     retention_rollups_days: int = 180
 
+    # Detection engine
+    detection_config_path: str = "detection_rules.yaml"
+    detection_queue_maxsize: int = 10000
+
     @field_validator("api_log_level")
     @classmethod
     def validate_log_level(cls, value: str) -> str:

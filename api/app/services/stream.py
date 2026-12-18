@@ -55,23 +55,29 @@ class StreamBroadcaster:
         """Number of active SSE subscribers."""
         return len(self._subscribers)
 
-    def publish(self, events: list[dict[str, Any]]) -> None:
+    def publish(self, events: list[dict[str, Any]], event_type: str = "dns_event") -> None:
         """Assign monotonic SSE IDs, store in history, and push to matching subscribers."""
         for ev in events:
             self._seq += 1
             serializable = {
                 "sse_id": self._seq,
+                "_sse_type": event_type,
                 **{k: (v.isoformat() if hasattr(v, "isoformat") else v) for k, v in ev.items()},
             }
-            self._history.append((self._seq, serializable))
+            if event_type == "dns_event":
+                self._history.append((self._seq, serializable))
 
             for sub in list(self._subscribers):
-                if not sub.filters.matches(serializable):
+                if event_type == "dns_event" and not sub.filters.matches(serializable):
                     continue
                 if sub.queue.full():
                     sub.dropped += 1
                     continue
                 sub.queue.put_nowait(serializable)
+
+    def publish_alerts(self, alerts: list[dict[str, Any]]) -> None:
+        """Broadcast new/updated alerts to connected SSE subscribers."""
+        self.publish(alerts, event_type="alert")
 
     def subscribe(
         self,

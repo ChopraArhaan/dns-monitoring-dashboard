@@ -10,7 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
 from app.db.session import AsyncSessionLocal, get_db
+from app.detection.registry import DetectorRegistry
+from app.detection.worker import DetectionWorker
+from app.routers.alerts import router as alerts_router
 from app.routers.analytics import router as analytics_router
+from app.routers.detectors import router as detectors_router
 from app.routers.events import router as events_router
 from app.routers.ingest import router as ingest_router
 from app.routers.metrics import router as metrics_router
@@ -27,12 +31,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     cfg = settings or get_settings()
 
     stream_broadcaster = StreamBroadcaster()
+    detector_registry = DetectorRegistry(config_path=cfg.detection_config_path)
+    detection_worker = DetectionWorker(
+        session_factory=AsyncSessionLocal,
+        registry=detector_registry,
+        broadcaster=stream_broadcaster,
+        queue_maxsize=cfg.detection_queue_maxsize,
+    )
     ingestion_service = IngestionService(
         session_factory=AsyncSessionLocal,
         queue_maxsize=cfg.ingest_queue_maxsize,
         batch_size=cfg.ingest_batch_size,
         flush_interval_s=cfg.ingest_flush_interval_s,
         broadcaster=stream_broadcaster,
+        detection_worker=detection_worker,
     )
     maintenance_scheduler = MaintenanceScheduler(
         session_factory=AsyncSessionLocal,
@@ -45,11 +57,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncGenerator[None, None]:
         application.state.ingestion_service.start()
+        application.state.detection_worker.start()
         application.state.maintenance_scheduler.start()
         try:
             yield
         finally:
             await application.state.maintenance_scheduler.stop()
+            await application.state.detection_worker.stop()
             await application.state.ingestion_service.stop()
 
     application = FastAPI(
@@ -60,6 +74,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     application.state.settings = cfg
     application.state.stream_broadcaster = stream_broadcaster
+    application.state.detector_registry = detector_registry
+    application.state.detection_worker = detection_worker
     application.state.ingestion_service = ingestion_service
     application.state.maintenance_scheduler = maintenance_scheduler
 
@@ -77,6 +93,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(analytics_router)
     application.include_router(events_router)
     application.include_router(views_router)
+    application.include_router(alerts_router)
+    application.include_router(detectors_router)
 
     @application.get("/health", response_model=HealthResponse, tags=["system"])
     async def health(db: AsyncSession = Depends(get_db)) -> HealthResponse:
