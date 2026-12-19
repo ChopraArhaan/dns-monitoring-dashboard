@@ -278,7 +278,7 @@ async def test_protected_brands_api_crud() -> None:
         r_add = await client.post("/api/v1/brands", json={"domain": "acme.com", "label": "Acme"})
         assert r_add.status_code == 201
         bid = r_add.json()["id"]
-        assert "acme.com" in registry.protected_brands
+        assert registry.protected_brands == ["acme.com"]
 
         r_list = await client.get("/api/v1/brands")
         assert r_list.status_code == 200
