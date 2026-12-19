@@ -1,0 +1,49 @@
+{
+  "metadata": {
+    "description": "Independent held-out evaluation set for Phase 4/5 lexical detectors",
+    "benign_source": "Representative subset styled after Tranco Top Sites list (https://tranco-list.eu/, use fetch_tranco_heldout.py to refresh with live dated list)",
+    "suspicious_source": "Independent synthetic DGA/tunneling/abuse-TLD examples distinct from regression fixtures",
+    "license": "Synthetic / CC-BY-4.0 compatible (Tranco fetch script provided)",
+    "created_date": "2026-12-19"
+  },
+  "benign": [
+    "wikipedia.com", "reddit.com", "cloudflare.net", "gstatic.com", "akamai.net",
+    "cloudfront.net", "amazonaws.com", "azure.com", "googleapis.com", "yahoo.com",
+    "bing.com", "dropbox.com", "spotify.com", "twitch.tv", "medium.com",
+    "gitlab.com", "bitbucket.org", "npmjs.com", "wordpress.org", "apache.org",
+    "gnu.org", "kernel.org", "archlinux.org", "fedoraproject.org", "hashicorp.com",
+    "datadoghq.com", "grafana.com", "elastic.co", "sentry.io", "twilio.com"
+  ],
+  "suspicious": [
+    "wq9z2x8k4m1n7p3r.top",
+    "a1c3e5g7i9k1m3o5q7s9.xyz",
+    "f8e7d6c5b4a39281706f5e4d3c2b1a09.data.example.invalid",
+    "k3m9p2r7t4v8x1z6.tk",
+    "99887766554433221100ffeeddccbbaa.chunk.example.invalid",
+    "secure-login-verify-account.click",
+    "b7v4c9x2z8n5m1k6.pw",
+    "q1w3e5r7t9y2u4i6o8.example.invalid",
+    "l9k7j5h3g1f8d6s4a2.net",
+    "z3x6c9v2b5n8m1k4.com",
+    "p8o5i2u9y6t3r1e4.org",
+    "d4s7a1f8g3h6j9k2.info",
+    "free-crypto-wallet-bonus.zip",
+    "update-browser-security.mov",
+    "node1.node2.node3.node4.node5.relay.example.invalid",
+    "4a6f2c8e0b1d3f5a7c9e1b3d5f7a9c1e.t.example.invalid",
+    "m7n4b1v8c5x2z9l6.gq",
+    "h2j5k8l1p4o7i3u6.ml",
+    "y9t6r3e1w8q5a2s7.cf",
+    "x4c7v1b8n5m2k9j6.com",
+    "r2t5y8u1i4o7p3a6.net",
+    "g9f6d3s1a8z5x2c7.org",
+    "e1r4t7y2u5i8o3p6.biz",
+    "very-long-base32-style-encoded-chunk-abcdefghijklmnopqrstuvwxyz.example.invalid",
+    "w8q5e2r9t6y3u1i4.io",
+    "s7d4f1g8h5j2k9l6.com",
+    "c3v6b9n2m5k8j1h4.net",
+    "u9i6o3p1a8s5d2f7.org",
+    "sync-agent-heartbeat.top",
+    "edge-collector-node.xyz"
+  ]
+}

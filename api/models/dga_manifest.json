@@ -1,0 +1,14 @@
+{
+  "artifact": "dga_model.json",
+  "model_sha256": "1ecba630676a9665a3731b729ea28ed05c781caeea4d2c89bc2ffa67b8039fa4",
+  "trained_at": "2026-12-19T15:16:29.527601+00:00",
+  "seed": 42,
+  "license": "Synthetic / MIT",
+  "avg_lofo_metrics": {
+    "precision": 1.0,
+    "recall": 0.9767,
+    "f1": 0.9879,
+    "pr_auc": 1.0,
+    "fpr": 0.0
+  }
+}

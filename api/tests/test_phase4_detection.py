@@ -296,7 +296,7 @@ async def test_alerts_api_workflow_allowlist_and_blocklist() -> None:
         # Detectors config & reload
         r_det = await client.get("/api/v1/detectors")
         assert r_det.status_code == 200
-        assert len(r_det.json()) == 7
+        assert len(r_det.json()) == 13
 
         r_patch = await client.patch("/api/v1/detectors/suspicious_tld", json={"enabled": False})
         assert r_patch.status_code == 200

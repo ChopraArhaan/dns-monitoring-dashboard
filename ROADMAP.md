@@ -34,10 +34,10 @@ This roadmap tracks the evolution of `ChopraArhaan/dns-monitoring-dashboard` fro
 - [x] #18 Build Alerts table and UI with triage workflow and explainability drawer
 
 ## Phase 5 – Advanced threat detection
-- [ ] #19 Implement DNS tunneling / exfiltration detector (iodine/dnscat2-style)
-- [ ] #20 Build ML-based DGA detector with training script, evaluation metrics, and model card
-- [ ] #21 Implement fast-flux, DNS spoofing/cache-poisoning, and DNS rebinding detectors
-- [ ] #22 Implement typosquatting and IDN homograph detector against protected-brand list
+- [x] #19 Implement DNS tunneling / exfiltration detector (iodine/dnscat2-style)
+- [x] #20 Build ML-based DGA detector with training script, evaluation metrics, and model card
+- [x] #21 Implement fast-flux, DNS spoofing/cache-poisoning, and DNS rebinding detectors
+- [x] #22 Implement typosquatting and IDN homograph detector against protected-brand list
 
 ## Phase 6 – Behavioral baselining & anomaly detection
 - [ ] #23 Build per-client and per-device behavioral profiles with learning period

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (Phase 5)
+- Bundled Public Suffix List (`api/app/detection/psl.py`, `update_psl.py`) for eTLD+1 registered-domain extraction.
+- DNS tunneling / exfiltration detector (`dns_tunneling`) tracking per-`(client, eTLD+1)` unique-subdomain ratio, bytes/min, entropy, TXT/NULL/CNAME share, and query periodicity (`#19`).
+- Reproducible, family-split ML DGA classifier (`ml_dga`, `api/scripts/train_dga.py`) exporting SHA-256-verified JSON weights (no pickle) with SHAP-lite feature contributions, graceful `model_missing` fallback, and model card (`docs/model-cards/dga-classifier.md`) (`#20`).
+- Fast-flux (`fast_flux`), DNS spoofing / cache-poisoning (`dns_spoofing`), and DNS rebinding (`dns_rebinding`) detectors (`#21`).
+- Typosquatting & IDN/punycode homograph detector (`typosquat_homograph`), `protected_brands` table/migration (`0006`), and `/api/v1/brands` CRUD API (`#22`).
+- Carry-over fixes: renamed Phase 4 corpus to regression fixtures, added held-out evaluation set + Tranco fetch script, documented single-instance `DetectionWorker` constraint (issue `#58`), benchmarked `DetectionWorker` end-to-end with DB lookups.
+
 ### Added (Phase 4)
 - Pluggable `Detector` interface, `Finding` schema, `BoundedDetectionState` (LRU/TTL), YAML config (`api/detection_rules.yaml`) with hot-reload, and `DetectionWorker` with cooldown deduplication (`#16`).
 - Reusable lexical scoring (`shannon_entropy`, `char_ngram_score`), 7 rule-based/statistical detectors (`nxdomain_burst`, `query_rate_spike`, `suspicious_tld`, `long_label_depth`, `record_abuse`, `blocklist_match`, `entropy_ngram`), and labeled evaluation corpus (`#17`).

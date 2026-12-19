@@ -1,0 +1,77 @@
+# Pinned Public Suffix List subset (Mozilla Public License 2.0)
+# Full list source: https://publicsuffix.org/list/public_suffix_list.dat
+# Refresh with: python api/scripts/update_psl.py
+
+// ===BEGIN ICANN DOMAINS===
+com
+org
+net
+edu
+gov
+mil
+int
+io
+dev
+app
+ai
+tech
+info
+biz
+top
+xyz
+tk
+ml
+ga
+cf
+gq
+pw
+click
+zip
+mov
+co
+uk
+co.uk
+org.uk
+ac.uk
+gov.uk
+net.uk
+au
+com.au
+net.au
+org.au
+edu.au
+gov.au
+jp
+co.jp
+ne.jp
+or.jp
+in
+co.in
+net.in
+org.in
+gov.in
+nz
+co.nz
+br
+com.br
+ca
+de
+fr
+nl
+eu
+us
+arpa
+in-addr.arpa
+ip6.arpa
+// ===END ICANN DOMAINS===
+
+// ===BEGIN PRIVATE DOMAINS===
+github.io
+gitlab.io
+cloudfront.net
+amazonaws.com
+azurewebsites.net
+appspot.com
+vercel.app
+onrender.com
+// ===END PRIVATE DOMAINS===

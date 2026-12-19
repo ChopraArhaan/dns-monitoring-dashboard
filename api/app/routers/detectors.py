@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.session import get_db
 from app.detection.registry import DetectorRegistry
 from app.detection.worker import DetectionWorker
+from app.models.brands import ProtectedBrand
 from app.models.lists import AllowlistEntry, BlocklistEntry
 from app.schemas.alerts import (
     AllowlistCreate,
@@ -177,3 +178,63 @@ async def import_blocklist(
         imported=len(unique_domains),
         skipped=skipped,
     )
+
+
+@router.get("/api/v1/brands")
+async def list_protected_brands(db: AsyncSession = Depends(get_db)) -> list[dict[str, Any]]:
+    """List protected brand domains monitored for typosquatting and homographs."""
+    rows = (
+        (await db.execute(select(ProtectedBrand).order_by(ProtectedBrand.created_at.desc())))
+        .scalars()
+        .all()
+    )
+    return [
+        {"id": b.id, "domain": b.domain, "label": b.label, "created_at": b.created_at.isoformat()}
+        for b in rows
+    ]
+
+
+@router.post("/api/v1/brands", status_code=status.HTTP_201_CREATED)
+async def add_protected_brand(
+    payload: dict[str, str],
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Add a protected brand domain and refresh detection worker cache."""
+    domain = str(payload.get("domain", "")).strip(".").lower()
+    if not domain or "." not in domain:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Valid domain required")
+    existing = (
+        await db.execute(select(ProtectedBrand).where(ProtectedBrand.domain == domain))
+    ).scalar_one_or_none()
+    if existing is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Brand already exists")
+
+    brand = ProtectedBrand(domain=domain, label=payload.get("label"))
+    db.add(brand)
+    await db.commit()
+    await db.refresh(brand)
+    await _get_worker(request).sync_lists_from_db()
+    return {
+        "id": brand.id,
+        "domain": brand.domain,
+        "label": brand.label,
+        "created_at": brand.created_at.isoformat(),
+    }
+
+
+@router.delete("/api/v1/brands/{brand_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_protected_brand(
+    brand_id: int,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    """Remove a protected brand domain."""
+    brand = (
+        await db.execute(select(ProtectedBrand).where(ProtectedBrand.id == brand_id))
+    ).scalar_one_or_none()
+    if brand is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Brand not found")
+    await db.delete(brand)
+    await db.commit()
+    await _get_worker(request).sync_lists_from_db()
