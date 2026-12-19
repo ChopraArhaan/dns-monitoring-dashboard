@@ -1,6 +1,11 @@
-# Labeled Domain Test Corpus
+# Labeled Domain Fixtures
 
-## Provenance & Safety
-`domain_corpus.json` is a synthetic, lab-safe evaluation corpus created for Phase 4 (`#17`). It contains **no real malware or live C2 infrastructure**:
-- **Benign (`label: "benign"`, 40 domains):** Common public websites, CDNs, cloud services, and standard developer infrastructure.
-- **Suspicious (`label: "suspicious"`, 40 domains):** Synthetically generated examples representing high-abuse TLDs (`.top`, `.xyz`, `.tk`, `.click`, `.zip`), long/deep tunneling-like subdomains, and high-entropy / anomalous-n-gram DGA-like labels under `.invalid` / test TLDs.
+## 1. Regression Fixtures (`domain_corpus.json`)
+`domain_corpus.json` (40 benign / 40 suspicious synthetic domains) is a **regression fixture set** created in Phase 4 to catch rule regressions during CI. It is **not** an unbiased generalization benchmark.
+
+- **Provenance:** Hand-crafted synthetic examples under safe/test TLDs (`.invalid`, `.top`, `.xyz`, etc.). No real malware or live C2 domains.
+
+## 2. Held-Out Evaluation Set (`heldout_eval.json`)
+A separate held-out evaluation set (not used to tune Phase 4 thresholds) containing:
+- **Benign (30 domains):** Representative high-rank domains matching the Tranco top-1M distribution (list ID note & script in `api/scripts/fetch_tranco_heldout.py`; Tranco is licensed under CC BY 4.0 / research use — https://tranco-list.eu/).
+- **Suspicious (30 domains):** Independent synthetic suspicious names (multi-label hex tunneling, algorithmic DGA-like names, newly abused TLDs) generated independently of `domain_corpus.json`.

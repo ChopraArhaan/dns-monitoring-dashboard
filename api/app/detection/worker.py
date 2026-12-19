@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.detection.base import Finding
 from app.detection.registry import DetectorRegistry
 from app.models.alert import Alert
+from app.models.brands import ProtectedBrand
 from app.models.lists import AllowlistEntry, BlocklistEntry
 from app.services.stream import StreamBroadcaster
 
@@ -69,7 +70,7 @@ class DetectionWorker:
         return accepted
 
     async def sync_lists_from_db(self) -> None:
-        """Refresh DB allowlist and blocklist caches into the registry."""
+        """Refresh DB allowlist, blocklist, and protected-brand caches into the registry."""
         async with self._session_factory() as session:
             allow_rows = (
                 await session.execute(select(AllowlistEntry.entry_type, AllowlistEntry.value))
@@ -77,8 +78,11 @@ class DetectionWorker:
             block_rows = (
                 await session.execute(select(BlocklistEntry.domain, BlocklistEntry.source))
             ).all()
+            brand_rows = (await session.execute(select(ProtectedBrand.domain))).scalars().all()
         self.registry.set_db_allowlist([(str(t), str(v)) for t, v in allow_rows])
         self.registry.set_blocklist({str(d).lower(): str(s) for d, s in block_rows})
+        if brand_rows:
+            self.registry.set_protected_brands([str(b) for b in brand_rows])
 
     async def process_one(self, event: dict[str, Any]) -> list[Alert]:
         """Evaluate one event across all detectors and persist/deduplicate alerts."""

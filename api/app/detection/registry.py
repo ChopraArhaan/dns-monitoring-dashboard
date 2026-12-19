@@ -6,6 +6,12 @@ import ipaddress
 from pathlib import Path
 from typing import Any
 
+from app.detection.advanced_detectors import (
+    DnsRebindingDetector,
+    DnsSpoofingDetector,
+    DnsTunnelingDetector,
+    FastFluxDetector,
+)
 from app.detection.base import BoundedDetectionState, Detector, Finding
 from app.detection.config import DetectionConfig, load_detection_config
 from app.detection.detectors import (
@@ -17,6 +23,8 @@ from app.detection.detectors import (
     RecordAbuseDetector,
     SuspiciousTldDetector,
 )
+from app.detection.dga import MlDgaDetector
+from app.detection.typosquat import TyposquatHomographDetector
 
 
 class DetectorRegistry:
@@ -30,6 +38,9 @@ class DetectorRegistry:
             ttl_seconds=self.config.state_ttl_seconds,
         )
         self.blocklist_domains: dict[str, str] = {}
+        self.protected_brands: list[str] = list(
+            self.config.detectors.get("typosquat_homograph", {}).get("brands", [])
+        )
         self.db_allow_domains: set[str] = set()
         self.db_allow_clients: set[str] = set()
         self.db_allow_cidrs: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
@@ -46,6 +57,13 @@ class DetectorRegistry:
             RecordAbuseDetector(d_cfg.get("record_abuse")),
             BlocklistMatchDetector(d_cfg.get("blocklist_match"), self.blocklist_domains),
             EntropyNgramDetector(d_cfg.get("entropy_ngram")),
+            # Phase 5 advanced detectors
+            DnsTunnelingDetector(d_cfg.get("dns_tunneling")),
+            MlDgaDetector(d_cfg.get("ml_dga")),
+            FastFluxDetector(d_cfg.get("fast_flux")),
+            DnsSpoofingDetector(d_cfg.get("dns_spoofing")),
+            DnsRebindingDetector(d_cfg.get("dns_rebinding")),
+            TyposquatHomographDetector(d_cfg.get("typosquat_homograph"), self.protected_brands),
         ]
         self._detectors = {d.metadata.id: d for d in instances}
 
@@ -82,12 +100,16 @@ class DetectorRegistry:
         self.blocklist_domains.clear()
         self.blocklist_domains.update(entries)
 
+    def set_protected_brands(self, brands: list[str]) -> None:
+        """Replace in-memory protected brand list."""
+        self.protected_brands.clear()
+        self.protected_brands.extend(b.strip(".").lower() for b in brands if b.strip())
+
     def is_allowlisted(self, client_ip: str | None, domain: str | None) -> bool:
         """Return True if client_ip or domain matches YAML or DB allowlists."""
         clean_dom = (domain or "").strip(".").lower()
         clean_ip = (client_ip or "").strip().lower()
 
-        # Domain check (exact or subdomain of allowlisted domain)
         all_domains = {
             d.strip(".").lower() for d in self.config.allowlist.domains
         } | self.db_allow_domains
@@ -96,14 +118,12 @@ class DetectorRegistry:
                 if clean_dom == allowed or clean_dom.endswith(f".{allowed}"):
                     return True
 
-        # Client IP check
         all_clients = {
             c.strip().lower() for c in self.config.allowlist.clients
         } | self.db_allow_clients
         if clean_ip and clean_ip in all_clients:
             return True
 
-        # CIDR check
         if clean_ip:
             try:
                 ip_obj = ipaddress.ip_address(clean_ip)
@@ -122,7 +142,7 @@ class DetectorRegistry:
         return False
 
     def list_detectors(self) -> list[dict[str, Any]]:
-        """Return metadata, enabled state, and config for all registered detectors."""
+        """Return metadata, enabled state, status, and config for all registered detectors."""
         return [
             {
                 "id": det.metadata.id,
@@ -130,6 +150,7 @@ class DetectorRegistry:
                 "description": det.metadata.description,
                 "mitre_technique": det.metadata.mitre_technique,
                 "enabled": det.enabled,
+                "status": getattr(det, "status", "ready"),
                 "config": det.config,
                 "config_schema": det.config_schema,
             }

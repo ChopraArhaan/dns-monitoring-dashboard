@@ -69,3 +69,40 @@ detectors:
     min_label_length: 12
     entropy_threshold: 3.6
     ngram_threshold: 0.60
+
+  # --- Phase 5 Advanced Threat Detectors ---
+  dns_tunneling:
+    enabled: true
+    severity: 85
+    window_seconds: 60
+    min_queries: 6
+    min_unique_subdomains: 5
+    min_entropy: 3.3
+    min_bytes_per_min: 400.0
+
+  ml_dga:
+    enabled: true
+    severity: 76
+    model_path: models/dga_model.json
+    threshold: 0.65
+
+  fast_flux:
+    enabled: true
+    severity: 78
+    window_seconds: 300
+    min_unique_ips: 5
+    max_ttl: 300
+
+  dns_spoofing:
+    enabled: true
+    severity: 88
+
+  dns_rebinding:
+    enabled: true
+    severity: 84
+
+  typosquat_homograph:
+    enabled: true
+    severity: 82
+    max_edit_distance: 2
+    brands: []

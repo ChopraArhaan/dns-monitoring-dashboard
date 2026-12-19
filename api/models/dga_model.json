@@ -1,0 +1,95 @@
+{
+  "model_type": "logistic_regression_json",
+  "version": "1.0.0",
+  "seed": 42,
+  "feature_names": [
+    "length",
+    "entropy",
+    "ngram_score",
+    "vowel_ratio",
+    "digit_ratio",
+    "consonant_run_max",
+    "unique_char_ratio",
+    "hyphen_ratio",
+    "hex_char_ratio"
+  ],
+  "coef": [
+    0.75918,
+    1.381642,
+    0.945616,
+    -0.260227,
+    -0.016057,
+    0.957393,
+    -0.67575,
+    -1.402082,
+    -0.452733
+  ],
+  "intercept": 1.758878,
+  "scaler_mean": [
+    15.405286,
+    3.272245,
+    0.606462,
+    0.23278,
+    0.117546,
+    4.453744,
+    0.764608,
+    0.015758,
+    0.382495
+  ],
+  "scaler_scale": [
+    7.453147,
+    0.447752,
+    0.277289,
+    0.130263,
+    0.220663,
+    2.952834,
+    0.159858,
+    0.034322,
+    0.276862
+  ],
+  "threshold": 0.65,
+  "lofo_metrics": {
+    "conficker_like": {
+      "precision": 1.0,
+      "recall": 0.9167,
+      "f1": 0.9565,
+      "pr_auc": 1.0,
+      "fpr": 0.0
+    },
+    "locky_like": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "pr_auc": 1.0,
+      "fpr": 0.0
+    },
+    "cryptolocker_like": {
+      "precision": 1.0,
+      "recall": 0.9667,
+      "f1": 0.9831,
+      "pr_auc": 1.0,
+      "fpr": 0.0
+    },
+    "bamital_like": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "pr_auc": 1.0,
+      "fpr": 0.0
+    },
+    "alnum_random": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "pr_auc": 1.0,
+      "fpr": 0.0
+    }
+  },
+  "avg_lofo_metrics": {
+    "precision": 1.0,
+    "recall": 0.9767,
+    "f1": 0.9879,
+    "pr_auc": 1.0,
+    "fpr": 0.0
+  }
+}
