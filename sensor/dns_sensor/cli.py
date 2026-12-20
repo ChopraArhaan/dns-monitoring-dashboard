@@ -83,7 +83,9 @@ def _run_simulate(
 
 
 def _run_scenario(
-    scenario_type: Literal["tunneling", "dga", "nxdomain", "beaconing", "all"],
+    scenario_type: Literal[
+        "tunneling", "dga", "nxdomain", "beaconing", "fast_flux", "rebinding", "typosquat", "all"
+    ],
     count: int,
     seed: int,
     output_pcap: Path | None,
@@ -158,7 +160,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_scen = sub.add_parser("scenario", help="Generate safe lab threat scenarios")
     p_scen.add_argument(
         "--type",
-        choices=["tunneling", "dga", "nxdomain", "beaconing", "all"],
+        choices=[
+            "tunneling",
+            "dga",
+            "nxdomain",
+            "beaconing",
+            "fast_flux",
+            "rebinding",
+            "typosquat",
+            "all",
+        ],
         default="all",
     )
     p_scen.add_argument("--count", type=int, default=20)
@@ -187,7 +198,19 @@ def main(argv: list[str] | None = None) -> int:
         )
     if args.command == "scenario":
         return _run_scenario(
-            cast(Literal["tunneling", "dga", "nxdomain", "beaconing", "all"], args.type),
+            cast(
+                Literal[
+                    "tunneling",
+                    "dga",
+                    "nxdomain",
+                    "beaconing",
+                    "fast_flux",
+                    "rebinding",
+                    "typosquat",
+                    "all",
+                ],
+                args.type,
+            ),
             args.count,
             args.seed,
             args.output_pcap,

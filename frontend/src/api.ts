@@ -2,10 +2,14 @@ import type {
   AlertItem,
   AlertStatus,
   AlertSummary,
+  DetectorInfo,
+  DeviceDiff,
+  DeviceItem,
   DnsEventItem,
   HealthData,
   OverviewData,
   PipelineStatus,
+  ProtectedBrandItem,
   SavedViewItem,
   SearchFilters,
   SearchResponse,
@@ -151,4 +155,97 @@ export async function bulkUpdateAlertStatus(
     throw new Error(`HTTP ${res.status}`);
   }
   return (await res.json()) as { updated: number };
+}
+
+export function fetchDevices(): Promise<DeviceItem[]> {
+  return getJson<DeviceItem[]>("/api/v1/devices");
+}
+
+export function fetchDeviceDiff(deviceKey: string): Promise<DeviceDiff> {
+  return getJson<DeviceDiff>(`/api/v1/devices/${encodeURIComponent(deviceKey)}/diff`);
+}
+
+export async function backfillDevices(): Promise<{ processed_events: number }> {
+  const res = await fetch(`${API_URL}/api/v1/devices/backfill`, { method: "POST" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as { processed_events: number };
+}
+
+export async function updateDevice(
+  deviceKey: string,
+  payload: { display_name?: string; peer_group?: string },
+): Promise<DeviceItem> {
+  const res = await fetch(`${API_URL}/api/v1/devices/${encodeURIComponent(deviceKey)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as DeviceItem;
+}
+
+export async function resetDevice(deviceKey: string): Promise<DeviceItem> {
+  const res = await fetch(`${API_URL}/api/v1/devices/${encodeURIComponent(deviceKey)}/reset`, {
+    method: "POST",
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as DeviceItem;
+}
+
+export async function markDeviceExpected(
+  deviceKey: string,
+  domain: string,
+  note: string,
+): Promise<DeviceItem> {
+  const res = await fetch(`${API_URL}/api/v1/devices/${encodeURIComponent(deviceKey)}/expected`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ domain, note, approved_by: "analyst" }),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as DeviceItem;
+}
+
+export async function deleteDevice(deviceKey: string): Promise<void> {
+  const res = await fetch(`${API_URL}/api/v1/devices/${encodeURIComponent(deviceKey)}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+}
+
+export function fetchDetectors(): Promise<DetectorInfo[]> {
+  return getJson<DetectorInfo[]>("/api/v1/detectors");
+}
+
+export async function toggleDetector(id: string, enabled: boolean): Promise<void> {
+  const res = await fetch(`${API_URL}/api/v1/detectors/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled }),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+}
+
+export async function reloadDetectors(): Promise<void> {
+  const res = await fetch(`${API_URL}/api/v1/detectors/reload`, { method: "POST" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+}
+
+export function fetchBrands(): Promise<ProtectedBrandItem[]> {
+  return getJson<ProtectedBrandItem[]>("/api/v1/brands");
+}
+
+export async function addBrand(domain: string, label: string): Promise<ProtectedBrandItem> {
+  const res = await fetch(`${API_URL}/api/v1/brands`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ domain, label }),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as ProtectedBrandItem;
+}
+
+export async function deleteBrand(id: number): Promise<void> {
+  const res = await fetch(`${API_URL}/api/v1/brands/${id}`, { method: "DELETE" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
 }

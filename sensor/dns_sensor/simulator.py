@@ -158,7 +158,9 @@ def simulate_events(
 
 def generate_scenario(
     *,
-    scenario_type: Literal["tunneling", "dga", "nxdomain", "beaconing", "all"] = "all",
+    scenario_type: Literal[
+        "tunneling", "dga", "nxdomain", "beaconing", "fast_flux", "rebinding", "typosquat", "all"
+    ] = "all",
     count: int = 20,
     seed: int = 42,
     start_time: datetime | None = None,
@@ -168,7 +170,9 @@ def generate_scenario(
     base_ts = start_time or datetime(2026, 12, 1, 10, 0, 0, tzinfo=UTC)
     events: list[DnsEventPayload] = []
     modes = (
-        ["tunneling", "dga", "nxdomain", "beaconing"] if scenario_type == "all" else [scenario_type]
+        ["tunneling", "dga", "nxdomain", "beaconing", "fast_flux", "rebinding", "typosquat"]
+        if scenario_type == "all"
+        else [scenario_type]
     )
 
     for i in range(count):
@@ -222,6 +226,51 @@ def generate_scenario(
                     txid=txid,
                     latency_ms=6.5,
                     answers=[],
+                    seq=i,
+                )
+            )
+        elif mode == "fast_flux":
+            ts = base_ts + timedelta(seconds=i * 2)
+            events.append(
+                _base_event(
+                    ts=ts,
+                    client_ip="192.168.1.55",
+                    qname="flux-sim.example.invalid",
+                    qtype="A",
+                    rcode="NOERROR",
+                    txid=txid,
+                    latency_ms=11.0,
+                    answers=[{"rtype": "A", "value": f"198.51.100.{(i % 200) + 1}", "ttl": 30}],
+                    seq=i,
+                )
+            )
+        elif mode == "rebinding":
+            ts = base_ts + timedelta(seconds=i)
+            events.append(
+                _base_event(
+                    ts=ts,
+                    client_ip="192.168.1.56",
+                    qname="rebind-sim.example.com",
+                    qtype="A",
+                    rcode="NOERROR",
+                    txid=txid,
+                    latency_ms=9.0,
+                    answers=[{"rtype": "A", "value": "127.0.0.1", "ttl": 5}],
+                    seq=i,
+                )
+            )
+        elif mode == "typosquat":
+            ts = base_ts + timedelta(seconds=i)
+            events.append(
+                _base_event(
+                    ts=ts,
+                    client_ip="192.168.1.57",
+                    qname="xn--pple-43d.com",
+                    qtype="A",
+                    rcode="NOERROR",
+                    txid=txid,
+                    latency_ms=10.0,
+                    answers=[{"rtype": "A", "value": "203.0.113.42", "ttl": 120}],
                     seq=i,
                 )
             )

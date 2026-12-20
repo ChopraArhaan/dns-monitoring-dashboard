@@ -6,6 +6,7 @@ import ipaddress
 from pathlib import Path
 from typing import Any
 
+from app.behavioral.beaconing import BeaconingDetector
 from app.detection.advanced_detectors import (
     DnsRebindingDetector,
     DnsSpoofingDetector,
@@ -64,6 +65,8 @@ class DetectorRegistry:
             DnsSpoofingDetector(d_cfg.get("dns_spoofing")),
             DnsRebindingDetector(d_cfg.get("dns_rebinding")),
             TyposquatHomographDetector(d_cfg.get("typosquat_homograph"), self.protected_brands),
+            # Phase 6 behavioral detectors
+            BeaconingDetector(d_cfg.get("c2_beaconing")),
         ]
         self._detectors = {d.metadata.id: d for d in instances}
 

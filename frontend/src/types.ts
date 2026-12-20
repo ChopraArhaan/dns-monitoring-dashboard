@@ -1,5 +1,58 @@
 export type ThemeMode = "dark" | "light" | "system";
-export type ActiveTab = "overview" | "alerts" | "live" | "search";
+export type ActiveTab = "overview" | "alerts" | "devices" | "detectors" | "live" | "search";
+
+export interface DeviceItem {
+  id: number;
+  device_key: string;
+  identity_source: string;
+  display_name: string | null;
+  peer_group: string;
+  is_pseudonymized: boolean;
+  is_forwarder: boolean;
+  profile_status: "learning" | "ready" | "stale";
+  event_count: number;
+  nxdomain_count: number;
+  first_seen: string;
+  last_seen: string;
+  active_hours: Record<string, number>;
+  qtype_counts: Record<string, number>;
+  tld_counts: Record<string, number>;
+  domain_counts: Record<string, number>;
+  baseline_hourly_volume: { ewma?: number; mad?: number };
+  expected_behaviors: Array<{
+    domain: string;
+    note: string;
+    approved_by: string;
+    approved_at: string;
+  }>;
+  reset_count: number;
+  alert_count: number;
+}
+
+export interface DeviceDiff {
+  device_key: string;
+  recent_event_count: number;
+  new_domains: string[];
+  new_tlds: string[];
+  new_qtypes: string[];
+}
+
+export interface DetectorInfo {
+  id: string;
+  name: string;
+  description: string;
+  mitre_technique: string | null;
+  enabled: boolean;
+  status: string;
+  config: Record<string, unknown>;
+}
+
+export interface ProtectedBrandItem {
+  id: number;
+  domain: string;
+  label: string | null;
+  created_at: string;
+}
 
 export type AlertStatus = "new" | "investigating" | "resolved" | "false_positive";
 

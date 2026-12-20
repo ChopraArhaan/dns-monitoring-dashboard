@@ -40,9 +40,9 @@ This roadmap tracks the evolution of `ChopraArhaan/dns-monitoring-dashboard` fro
 - [x] #22 Implement typosquatting and IDN homograph detector against protected-brand list
 
 ## Phase 6 – Behavioral baselining & anomaly detection
-- [ ] #23 Build per-client and per-device behavioral profiles with learning period
-- [ ] #24 Implement anomaly detection, new-behavior alerts, and C2 beaconing detector
-- [ ] #25 Build per-device profile UI with timeline and 'what changed' diff
+- [x] #23 Build per-client and per-device behavioral profiles with learning period
+- [x] #24 Implement anomaly detection, new-behavior alerts, and C2 beaconing detector
+- [x] #25 Build per-device profile UI with timeline and 'what changed' diff
 
 ## Phase 7 – Threat intelligence & enrichment
 - [ ] #26 Add pluggable enrichment providers (WHOIS/RDAP, GeoIP/ASN, abuse feeds, optional VT/AbuseIPDB)

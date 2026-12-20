@@ -57,4 +57,23 @@ test("overview -> drill-down -> query detail, live stream, and dark/light themes
     await page.getByRole("button", { name: "Close alert detail" }).click();
     await expect(page.locator("tbody tr.clickable").first()).toContainText("investigating");
   }
+
+  // Devices tab: backfill profiles & inspect 24x7 heatmap
+  await page.getByRole("tab", { name: "Devices" }).click();
+  await page.getByRole("button", { name: /Backfill Profiles/i }).click();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: "e2e/screenshots/08-devices.png", fullPage: true });
+
+  const firstDev = page.locator("tbody tr.clickable").first();
+  if ((await firstDev.count()) > 0) {
+    await firstDev.click();
+    await expect(page.getByLabel("24 by 7 activity heatmap")).toBeVisible();
+    await page.screenshot({ path: "e2e/screenshots/09-device-detail.png", fullPage: true });
+    await page.getByRole("button", { name: "Close" }).click();
+  }
+
+  // Detectors tab: verify all 14 detectors & protected brands UI
+  await page.getByRole("tab", { name: "Detectors" }).click();
+  await expect(page.getByText(/Detectors \(14\)/i)).toBeVisible();
+  await page.screenshot({ path: "e2e/screenshots/10-detectors.png", fullPage: true });
 });

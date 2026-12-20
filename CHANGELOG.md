@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (Phase 6 & Phase 5 Gap Closure)
+- Phase 5 acceptance audit (`docs/phase5-acceptance.md`) and honest evaluation docs (`docs/detection-v2.md`).
+- Upgraded `typosquat_homograph` with Damerau-Levenshtein, keyboard-adjacency, TLD swap, combosquatting, mixed-script detection, UTS #39 confusables fetch script (`api/scripts/update_confusables.py`), and Hypothesis IDN/PSL fuzz tests (`test_fuzz_idn_psl.py`).
+- Added `fast_flux`, `rebinding`, and `typosquat` simulator scenarios in `sensor/`.
+- Cross-platform LF-normalized SHA-256 verification in `MlDgaDetector`.
+- Per-device behavioral profiling (`Device` model + migration `0007`), `CompactBloomFilter` (512 B/device), HMAC-SHA256 pseudonymization & pluggable identity, forwarder heuristic, baseline poisoning mitigation, backfill job, and `/api/v1/devices` API (`#23`).
+- Jitter-tolerant `BeaconingDetector` (CV, MAD, Bowley skewness, interval histogram, benign periodic allowlist), Hypothesis property tests (`test_fuzz_beaconing.py`), and evaluation script (`api/scripts/eval_beaconing.py`) (`#24`).
+- `DevicesPanel` (24×7 activity heatmap, "what changed" diff, rename/group/reset/delete), `DetectorsPanel` (14 detectors + Protected Brands CRUD), and Recharts ML feature-contribution & beaconing interval-histogram charts in `AlertsPanel` (`#25`).
+
 ### Added (Phase 5)
 - Bundled Public Suffix List (`api/app/detection/psl.py`, `update_psl.py`) for eTLD+1 registered-domain extraction.
 - DNS tunneling / exfiltration detector (`dns_tunneling`) tracking per-`(client, eTLD+1)` unique-subdomain ratio, bytes/min, entropy, TXT/NULL/CNAME share, and query periodicity (`#19`).

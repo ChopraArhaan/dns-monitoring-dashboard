@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
   API_URL,
   bulkUpdateAlertStatus,
@@ -281,6 +282,47 @@ export function AlertsPanel({ onSelectEvent }: Props) {
 
             <h3>Measured Features vs. Thresholds</h3>
             <pre className="code-block">{JSON.stringify(activeAlert.features, null, 2)}</pre>
+
+            {Boolean(activeAlert.features.top_contributors) && (
+              <>
+                <h3>ML Feature Contributions (SHAP-lite)</h3>
+                <ResponsiveContainer width="100%" height={180}>
+                  <BarChart
+                    data={Object.entries(
+                      activeAlert.features.top_contributors as Record<string, number>,
+                    ).map(([name, value]) => ({ name, value }))}
+                  >
+                    <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} />
+                    <YAxis stroke="#94a3b8" fontSize={11} />
+                    <Tooltip />
+                    <Bar dataKey="value" fill="#38bdf8" isAnimationActive={false} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </>
+            )}
+
+            {Array.isArray(activeAlert.features.interval_histogram) &&
+              activeAlert.features.interval_histogram.length > 0 && (
+                <>
+                  <h3>Beaconing Interval Histogram</h3>
+                  <ResponsiveContainer width="100%" height={180}>
+                    <BarChart
+                      data={
+                        activeAlert.features.interval_histogram as Array<{
+                          bin_start: number;
+                          bin_end: number;
+                          count: number;
+                        }>
+                      }
+                    >
+                      <XAxis dataKey="bin_start" stroke="#94a3b8" fontSize={11} />
+                      <YAxis stroke="#94a3b8" fontSize={11} />
+                      <Tooltip />
+                      <Bar dataKey="count" fill="#f59e0b" isAnimationActive={false} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </>
+              )}
 
             <h3>Evidence Events ({activeAlert.evidence_event_ids.length})</h3>
             <div className="toolbar">
