@@ -99,7 +99,7 @@ class MlDgaDetector(Detector):
             return False
 
         raw_bytes = self.model_path.read_bytes()
-        actual_sha = hashlib.sha256(raw_bytes).hexdigest()
+        actual_sha = hashlib.sha256(raw_bytes.replace(b"\r\n", b"\n")).hexdigest()
         if self.manifest_path.exists():
             manifest = json.loads(self.manifest_path.read_text(encoding="utf-8"))
             expected_sha = manifest.get("model_sha256")

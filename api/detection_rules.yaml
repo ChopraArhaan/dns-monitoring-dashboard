@@ -106,3 +106,12 @@ detectors:
     severity: 82
     max_edit_distance: 2
     brands: []
+
+  # --- Phase 6 Behavioral Detectors ---
+  c2_beaconing:
+    enabled: true
+    severity: 80
+    window_seconds: 3600
+    min_queries: 6
+    min_duration_seconds: 15.0
+    max_cv: 0.35

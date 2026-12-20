@@ -1,32 +1,79 @@
-"""Typosquatting and IDN/punycode homograph detector against protected brands."""
+"""Typosquatting and IDN/punycode homograph detector against protected brands.
+
+Supports:
+- Damerau-Levenshtein distance (handles adjacent transpositions)
+- Keyboard-adjacency substitution awareness
+- TLD swap (e.g. paypal.net vs paypal.com)
+- Combosquatting (e.g. paypal-login.com)
+- Mixed-script detection (Latin mixed with Cyrillic/Greek)
+- Punycode decoding & confusable skeleton (optional UTS #39 confusables.txt loader)
+"""
 
 from __future__ import annotations
 
+import unicodedata
+from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
 from app.detection.base import BoundedDetectionState, Detector, DetectorMetadata, Finding
 from app.detection.psl import registered_domain
 
-# Minimal Unicode confusable map (Cyrillic & Greek lookalikes -> ASCII skeleton)
-CONFUSABLE_MAP: dict[int, str] = {
-    ord("а"): "a",  # Cyrillic a
-    ord("е"): "e",  # Cyrillic e
-    ord("о"): "o",  # Cyrillic o
-    ord("р"): "p",  # Cyrillic er
-    ord("с"): "c",  # Cyrillic es
-    ord("у"): "y",  # Cyrillic u
-    ord("х"): "x",  # Cyrillic ha
-    ord("і"): "i",  # Cyrillic dotted i
-    ord("ѕ"): "s",  # Cyrillic dze
-    ord("α"): "a",  # Greek alpha
-    ord("ε"): "e",  # Greek epsilon
-    ord("ο"): "o",  # Greek omicron
-    ord("ρ"): "p",  # Greek rho
+CONFUSABLES_PATH = Path(__file__).resolve().parent / "data" / "confusables.txt"
+
+BASE_CONFUSABLE_MAP: dict[int, str] = {
+    ord("а"): "a",
+    ord("е"): "e",
+    ord("о"): "o",
+    ord("р"): "p",
+    ord("с"): "c",
+    ord("у"): "y",
+    ord("х"): "x",
+    ord("і"): "i",
+    ord("ѕ"): "s",
+    ord("α"): "a",
+    ord("ε"): "e",
+    ord("ο"): "o",
+    ord("ρ"): "p",
     ord("0"): "o",
     ord("1"): "l",
     ord("3"): "e",
     ord("5"): "s",
 }
+
+KEYBOARD_NEIGHBORS: dict[str, str] = {
+    "a": "qwsz",
+    "e": "wrsd",
+    "i": "uokj",
+    "o": "ipkl",
+    "p": "ol",
+    "l": "okp",
+    "m": "njk",
+    "n": "bmjh",
+}
+
+COMBO_KEYWORDS = ("login", "signin", "verify", "secure", "account", "support", "update", "auth")
+
+
+@lru_cache
+def _load_confusable_map() -> dict[int, str]:
+    mapping = dict(BASE_CONFUSABLE_MAP)
+    if CONFUSABLES_PATH.exists():
+        for raw in CONFUSABLES_PATH.read_text(encoding="utf-8", errors="ignore").splitlines():
+            line = raw.split("#", 1)[0].strip()
+            if not line:
+                continue
+            parts = [p.strip() for p in line.split(";")]
+            if len(parts) < 2:
+                continue
+            try:
+                src_cp = int(parts[0], 16)
+                tgt = "".join(chr(int(cp, 16)) for cp in parts[1].split())
+                if tgt.isascii():
+                    mapping[src_cp] = tgt.lower()
+            except ValueError:
+                continue
+    return mapping
 
 
 def decode_idn(domain: str) -> str:
@@ -42,36 +89,72 @@ def decode_idn(domain: str) -> str:
 
 def to_skeleton(text: str) -> str:
     """Convert Unicode/digit lookalikes and common digraphs to an ASCII skeleton."""
-    mapped = text.translate(CONFUSABLE_MAP)
+    mapped = text.translate(_load_confusable_map())
     return mapped.replace("rn", "m").replace("vv", "w")
 
 
-def levenshtein(a: str, b: str) -> int:
-    """Compute Levenshtein edit distance between two short strings."""
+def has_mixed_scripts(label: str) -> bool:
+    """Return True if a single label mixes Latin with Cyrillic or Greek characters."""
+    scripts: set[str] = set()
+    for ch in label:
+        if not ch.isalpha():
+            continue
+        name = unicodedata.name(ch, "")
+        if "CYRILLIC" in name:
+            scripts.add("CYRILLIC")
+        elif "GREEK" in name:
+            scripts.add("GREEK")
+        elif "LATIN" in name:
+            scripts.add("LATIN")
+    return "LATIN" in scripts and len(scripts) >= 2
+
+
+def damerau_levenshtein(a: str, b: str) -> int:
+    """Compute optimal string alignment (Damerau-Levenshtein) distance."""
     if a == b:
         return 0
-    if not a:
-        return len(b)
-    if not b:
-        return len(a)
-    prev = list(range(len(b) + 1))
-    for i, ch_a in enumerate(a, start=1):
-        curr = [i]
-        for j, ch_b in enumerate(b, start=1):
-            cost = 0 if ch_a == ch_b else 1
-            curr.append(min(curr[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost))
-        prev = curr
-    return prev[-1]
+    la, lb = len(a), len(b)
+    if not la:
+        return lb
+    if not lb:
+        return la
+    d = [[0] * (lb + 1) for _ in range(la + 1)]
+    for i in range(la + 1):
+        d[i][0] = i
+    for j in range(lb + 1):
+        d[0][j] = j
+    for i in range(1, la + 1):
+        for j in range(1, lb + 1):
+            cost = 0 if a[i - 1] == b[j - 1] else 1
+            d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost)
+            if i > 1 and j > 1 and a[i - 1] == b[j - 2] and a[i - 2] == b[j - 1]:
+                d[i][j] = min(d[i][j], d[i - 2][j - 2] + 1)
+    return d[la][lb]
+
+
+levenshtein = damerau_levenshtein
+
+
+def is_keyboard_typo(a: str, b: str) -> bool:
+    """Return True if equal-length strings differ by exactly 1 adjacent-key substitution."""
+    if len(a) != len(b):
+        return False
+    diffs = [(x, y) for x, y in zip(a, b, strict=True) if x != y]
+    if len(diffs) != 1:
+        return False
+    x, y = diffs[0]
+    return y in KEYBOARD_NEIGHBORS.get(x, "") or x in KEYBOARD_NEIGHBORS.get(y, "")
 
 
 class TyposquatHomographDetector(Detector):
-    """Flags lookalike typosquatting and IDN homograph domains against protected brands."""
+    """Flags lookalike typosquats, TLD swaps, combosquats, and IDN homographs."""
 
     metadata = DetectorMetadata(
         id="typosquat_homograph",
         name="Typosquatting & IDN Homograph Detector",
         description=(
-            "Detects edit-distance typosquats and punycode/Unicode homographs of protected brands."
+            "Detects Damerau-Levenshtein typosquats, keyboard typos, TLD swaps, combosquatting, "
+            "mixed-script labels, and punycode/UTS #39 homographs."
         ),
         mitre_technique="T1583.001",
     )
@@ -103,6 +186,7 @@ class TyposquatHomographDetector(Detector):
         max_dist = int(self.config.get("max_edit_distance", 2))
         severity = int(self.config.get("severity", 82))
         is_punycode = "xn--" in raw_domain or any(ord(c) > 127 for c in decoded)
+        mixed = has_mixed_scripts(sld)
         skel = to_skeleton(sld)
 
         for brand in self.protected_brands:
@@ -110,17 +194,26 @@ class TyposquatHomographDetector(Detector):
             brand_sld = brand_reg.split(".", 1)[0]
             if not brand_sld:
                 continue
-            # Exact match to the legitimate protected domain is benign
             if reg == brand_reg and not is_punycode:
                 return []
 
             brand_skel = to_skeleton(brand_sld)
+            dist = damerau_levenshtein(sld, brand_sld)
             technique: str | None = None
-            dist = levenshtein(sld, brand_sld)
+            similarity = 0.0
 
             if skel == brand_skel and (sld != brand_sld or is_punycode):
-                technique = "homograph" if is_punycode else "confusable"
+                technique = "homograph" if (is_punycode or mixed) else "confusable"
                 similarity = 1.0
+            elif sld == brand_sld and reg != brand_reg:
+                technique = "tld_swap"
+                similarity = 0.95
+            elif brand_sld in sld and sld != brand_sld and any(kw in sld for kw in COMBO_KEYWORDS):
+                technique = "combosquat"
+                similarity = round(len(brand_sld) / max(1, len(sld)), 3)
+            elif is_keyboard_typo(sld, brand_sld):
+                technique = "keyboard_typo"
+                similarity = round(1.0 - (1 / max(1, len(brand_sld))), 3)
             elif 1 <= dist <= max_dist and len(brand_sld) >= 4:
                 technique = "typosquat"
                 similarity = round(1.0 - (dist / max(len(sld), len(brand_sld))), 3)
@@ -132,12 +225,19 @@ class TyposquatHomographDetector(Detector):
             return [
                 Finding(
                     detector_id=self.metadata.id,
-                    severity=severity if technique == "homograph" else max(60, severity - 10),
-                    confidence=0.9 if technique == "homograph" else 0.78,
-                    title=f"{technique.title()} targeting '{brand}' ({raw_domain})",
+                    severity=(
+                        severity
+                        if technique in ("homograph", "tld_swap")
+                        else max(60, severity - 10)
+                    ),
+                    confidence=0.92 if technique == "homograph" else 0.8,
+                    title=(
+                        f"{technique.replace('_', ' ').title()} "
+                        f"targeting '{brand}' ({raw_domain})"
+                    ),
                     reasons=[
                         f"Domain '{decoded}' matches protected brand '{brand}' via {technique} "
-                        f"(similarity={similarity}, edit_distance={dist})"
+                        f"(similarity={similarity}, edit_distance={dist}, mixed_script={mixed})"
                     ],
                     features={
                         "matched_brand": brand,
@@ -145,6 +245,7 @@ class TyposquatHomographDetector(Detector):
                         "similarity_score": similarity,
                         "edit_distance": dist,
                         "is_punycode": is_punycode,
+                        "mixed_script": mixed,
                         "decoded_domain": decoded,
                     },
                     evidence_event_ids=[event_id] if event_id else [],
