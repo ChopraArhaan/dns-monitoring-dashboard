@@ -28,8 +28,8 @@ def test_bloom_filter_and_pseudonymized_identity() -> None:
     bf.add("github.com")
     bf.add("example.com")
     restored = CompactBloomFilter.from_b64(bf.to_b64())
-    assert "github.com" in restored
-    assert "example.com" in restored
+    assert restored.contains("github.com") is True
+    assert restored.contains("example.com") is True
     assert restored.estimated_fpr(500) < 0.05
 
     key_ip, src_ip, pseudo_ip = resolve_device_identity(client_ip="192.168.1.10")

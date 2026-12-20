@@ -39,6 +39,10 @@ class CompactBloomFilter:
     def __contains__(self, item: str) -> bool:
         return all((self._bits[idx // 8] >> (idx % 8)) & 1 for idx in self._indices(item))
 
+    def contains(self, item: str) -> bool:
+        """Return True if item is likely present in the Bloom filter."""
+        return all((self._bits[idx // 8] >> (idx % 8)) & 1 for idx in self._indices(item))
+
     def to_b64(self) -> str:
         """Serialize filter bits as base64 string for compact DB storage."""
         return base64.b64encode(bytes(self._bits)).decode("ascii")

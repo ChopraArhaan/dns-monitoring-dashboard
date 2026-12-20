@@ -1,6 +1,6 @@
 """Add devices table for per-device behavioral baselining and profiles.
 
-Revision ID: 0007_devices_and_behavioral_profiles
+Revision ID: 0007_devices_profiles
 Revises: 0006_protected_brands
 Create Date: 2026-12-20 00:00:00.000000
 """
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "0007_devices_and_behavioral_profiles"
+revision: str = "0007_devices_profiles"
 down_revision: str | None = "0006_protected_brands"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
