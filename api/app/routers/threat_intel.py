@@ -381,17 +381,19 @@ async def poll_taxii(
 
     settings: Settings = request.app.state.settings
     parsed = urlparse(payload.collection_url.strip())
-    host = (parsed.hostname or "").lower()
-    allowed_hosts = {
+    req_host = (parsed.hostname or "").lower()
+    allowed_hosts = [
         h.strip().lower() for h in settings.taxii_allowed_hosts.split(",") if h.strip()
-    }
-    if parsed.scheme.lower() not in ("http", "https") or host not in allowed_hosts:
+    ]
+    # Bind the target host strictly to the configured allowlist entry, never user input
+    matched_host = next((entry for entry in allowed_hosts if entry == req_host), None)
+    if parsed.scheme.lower() not in ("http", "https") or matched_host is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="TAXII host is not in TAXII_ALLOWED_HOSTS allowlist",
         )
     safe_path = parsed.path if parsed.path.startswith("/") else f"/{parsed.path}"
-    safe_url = f"https://{host}{safe_path}"
+    safe_url = f"https://{matched_host}{safe_path}"
     try:
         return await poll_taxii_collection(db, safe_url, timeout_s=settings.taxii_timeout_s)
     except SsrfBlockedError as exc:
