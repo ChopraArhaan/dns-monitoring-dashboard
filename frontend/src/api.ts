@@ -7,12 +7,17 @@ import type {
   DeviceItem,
   DnsEventItem,
   HealthData,
+  HuntJobItem,
+  IntelProviderItem,
   OverviewData,
   PipelineStatus,
   ProtectedBrandItem,
+  ReputationResult,
   SavedViewItem,
   SearchFilters,
   SearchResponse,
+  ThreatFeedItem,
+  WatchlistIocItem,
 } from "./types";
 
 export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
@@ -248,4 +253,47 @@ export async function addBrand(domain: string, label: string): Promise<Protected
 export async function deleteBrand(id: number): Promise<void> {
   const res = await fetch(`${API_URL}/api/v1/brands/${id}`, { method: "DELETE" });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
+}
+
+export function fetchIntelProviders(): Promise<IntelProviderItem[]> {
+  return getJson<IntelProviderItem[]>("/api/v1/intel/providers");
+}
+
+export function fetchThreatFeeds(): Promise<ThreatFeedItem[]> {
+  return getJson<ThreatFeedItem[]>("/api/v1/intel/feeds");
+}
+
+export function fetchWatchlist(): Promise<WatchlistIocItem[]> {
+  return getJson<WatchlistIocItem[]>("/api/v1/intel/watchlist");
+}
+
+export async function addWatchlistIoc(payload: {
+  ioc_type: string;
+  value: string;
+  notes?: string;
+  run_hunt?: boolean;
+}): Promise<{ id: number; hunt?: { hit_count: number; scanned_events: number } | null }> {
+  const res = await fetch(`${API_URL}/api/v1/intel/watchlist`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as {
+    id: number;
+    hunt?: { hit_count: number; scanned_events: number } | null;
+  };
+}
+
+export async function deleteWatchlistIoc(id: number): Promise<void> {
+  const res = await fetch(`${API_URL}/api/v1/intel/watchlist/${id}`, { method: "DELETE" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+}
+
+export function fetchHunts(): Promise<HuntJobItem[]> {
+  return getJson<HuntJobItem[]>("/api/v1/intel/hunts");
+}
+
+export function fetchDomainReputation(domain: string): Promise<ReputationResult> {
+  return getJson<ReputationResult>(`/api/v1/intel/reputation/${encodeURIComponent(domain)}`);
 }

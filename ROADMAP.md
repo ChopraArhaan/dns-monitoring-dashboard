@@ -45,9 +45,9 @@ This roadmap tracks the evolution of `ChopraArhaan/dns-monitoring-dashboard` fro
 - [x] #25 Build per-device profile UI with timeline and 'what changed' diff
 
 ## Phase 7 – Threat intelligence & enrichment
-- [ ] #26 Add pluggable enrichment providers (WHOIS/RDAP, GeoIP/ASN, abuse feeds, optional VT/AbuseIPDB)
-- [ ] #27 Implement unified explainable domain reputation score
-- [ ] #28 Build IOC watchlist, retroactive historical hunting, and optional STIX/TAXII import
+- [x] #26 Add pluggable enrichment providers (WHOIS/RDAP, GeoIP/ASN, abuse feeds, optional VT/AbuseIPDB)
+- [x] #27 Implement unified explainable domain reputation score
+- [x] #28 Build IOC watchlist, retroactive historical hunting, and optional STIX/TAXII import
 
 ## Phase 8 – Investigation tooling
 - [ ] #29 Build interactive relationship graph (client <-> domain <-> IP <-> ASN)

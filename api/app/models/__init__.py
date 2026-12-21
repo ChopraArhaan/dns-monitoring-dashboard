@@ -8,6 +8,13 @@ from app.models.dns_event import DnsEvent
 from app.models.lists import AllowlistEntry, BlocklistEntry
 from app.models.rollup import DnsRollup1h, DnsRollup1m
 from app.models.saved_view import SavedView
+from app.models.threat_intel import (
+    EnrichmentCache,
+    HuntJob,
+    ReputationRecord,
+    ThreatFeed,
+    WatchlistIoc,
+)
 
 __all__ = [
     "Alert",
@@ -18,6 +25,11 @@ __all__ = [
     "DnsEvent",
     "DnsRollup1h",
     "DnsRollup1m",
+    "EnrichmentCache",
+    "HuntJob",
     "ProtectedBrand",
+    "ReputationRecord",
     "SavedView",
+    "ThreatFeed",
+    "WatchlistIoc",
 ]

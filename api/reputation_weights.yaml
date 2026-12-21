@@ -1,0 +1,35 @@
+# Unified explainable domain reputation weights (Phase 7)
+# Higher score = higher risk (0-100). NOT a calibrated probability.
+# Unknown signals are reported as "unknown" and excluded from the denominator
+# rather than treated as safe (0).
+
+version: 1
+suspicious_tlds:
+  - zip
+  - mov
+  - xyz
+  - top
+  - tk
+  - ml
+  - ga
+  - cf
+  - gq
+  - click
+  - rest
+  - country
+
+weights:
+  feed_hit: 35.0
+  watchlist_hit: 40.0
+  domain_age_nrd: 20.0
+  entropy_dga: 15.0
+  tld_risk: 10.0
+  nxdomain_ratio: 10.0
+  prior_alerts: 20.0
+  virustotal: 30.0
+  asn_risk: 10.0
+
+thresholds:
+  nrd_days: 30
+  high_entropy: 3.6
+  high_nxdomain_ratio: 0.4

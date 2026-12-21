@@ -20,11 +20,13 @@ from app.routers.events import router as events_router
 from app.routers.ingest import router as ingest_router
 from app.routers.metrics import router as metrics_router
 from app.routers.stream import router as stream_router
+from app.routers.threat_intel import router as threat_intel_router
 from app.routers.views import router as views_router
 from app.schemas.health import HealthResponse, VersionResponse
 from app.services.ingestion import IngestionService
 from app.services.maintenance import MaintenanceScheduler
 from app.services.stream import StreamBroadcaster
+from app.threat_intel.providers import EnrichmentRegistry
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -79,6 +81,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.detection_worker = detection_worker
     application.state.ingestion_service = ingestion_service
     application.state.maintenance_scheduler = maintenance_scheduler
+    application.state.enrichment_registry = EnrichmentRegistry(cfg)
 
     application.add_middleware(
         CORSMiddleware,
@@ -97,6 +100,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(alerts_router)
     application.include_router(detectors_router)
     application.include_router(devices_router)
+    application.include_router(threat_intel_router)
 
     @application.get("/health", response_model=HealthResponse, tags=["system"])
     async def health(db: AsyncSession = Depends(get_db)) -> HealthResponse:

@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -31,10 +31,47 @@ class Settings(BaseSettings):
     retention_events_days: int = 30
     retention_alerts_days: int = 90
     retention_rollups_days: int = 180
+    retention_profiles_days: int = 90
 
     # Detection engine
     detection_config_path: str = "detection_rules.yaml"
     detection_queue_maxsize: int = 10000
+
+    # Behavioral profiling & privacy (Phase 6 closure)
+    pseudonymize_enabled: bool = False
+    pseudonymize_secret: str = ""
+    bloom_m_bits: int = 8192
+    bloom_k_hashes: int = 5
+    bloom_rotate_at_items: int = 800
+
+    # Threat intelligence & enrichment (Phase 7)
+    enrichment_cache_ttl_s: int = 86400
+    enrichment_neg_cache_ttl_s: int = 3600
+    enrichment_timeout_s: float = 5.0
+    enrichment_max_bytes: int = 2_000_000
+    rdap_enabled: bool = False
+    rdap_nrd_days: int = 30
+    geoip_db_path: str = ""
+    asn_db_path: str = ""
+    virustotal_enabled: bool = False
+    virustotal_api_key: str = ""
+    abuseipdb_enabled: bool = False
+    abuseipdb_api_key: str = ""
+    reputation_config_path: str = "reputation_weights.yaml"
+    hunt_max_window_days: int = 30
+    hunt_batch_size: int = 500
+    taxii_enabled: bool = False
+    taxii_timeout_s: float = 10.0
+
+    @model_validator(mode="after")
+    def validate_pseudonymize_secret(self) -> "Settings":
+        """Fail fast if pseudonymization is enabled without an explicit secret."""
+        if self.pseudonymize_enabled and not self.pseudonymize_secret.strip():
+            raise ValueError(
+                "pseudonymize_secret must be set via environment variable when "
+                "pseudonymize_enabled=True"
+            )
+        return self
 
     @field_validator("api_log_level")
     @classmethod

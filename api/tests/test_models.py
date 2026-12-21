@@ -85,6 +85,11 @@ def test_alembic_upgrade_head(tmp_path: Path) -> None:
         "blocklist_entries",
         "protected_brands",
         "devices",
+        "enrichment_cache",
+        "threat_feeds",
+        "watchlist_iocs",
+        "hunt_jobs",
+        "reputation_records",
         "alembic_version",
     }.issubset(tables)
     assert Client.__tablename__ == "clients"

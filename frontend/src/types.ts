@@ -1,5 +1,72 @@
 export type ThemeMode = "dark" | "light" | "system";
-export type ActiveTab = "overview" | "alerts" | "devices" | "detectors" | "live" | "search";
+export type ActiveTab =
+  "overview" | "alerts" | "devices" | "intel" | "detectors" | "live" | "search";
+
+export interface IntelProviderItem {
+  name: string;
+  subject_types: string[];
+  privacy_level: string;
+  data_sent: string;
+  cost_tier: string;
+  rate_per_minute: number;
+  ttl_seconds: number;
+  configured: boolean;
+  circuit_open: boolean;
+}
+
+export interface ThreatFeedItem {
+  id: number;
+  name: string;
+  feed_type: string;
+  url: string;
+  license_note: string;
+  attribution: string;
+  enabled: boolean;
+  entry_count: number;
+  last_success_at: string | null;
+  last_error: string | null;
+}
+
+export interface WatchlistIocItem {
+  id: number;
+  ioc_type: string;
+  value: string;
+  source: string;
+  tags: string[];
+  notes: string | null;
+  enabled: boolean;
+  created_at: string;
+}
+
+export interface HuntJobItem {
+  id: number;
+  ioc_type: string;
+  ioc_value: string;
+  status: string;
+  lookback_days: number;
+  scanned_events: number;
+  hit_count: number;
+  matched_clients: string[];
+  created_at: string;
+}
+
+export interface ReputationSignal {
+  signal: string;
+  status: "known" | "unknown";
+  value: unknown;
+  weight: number;
+  contribution: number;
+  note: string;
+}
+
+export interface ReputationResult {
+  domain: string;
+  score: number;
+  confidence: number;
+  freshness: string;
+  is_probability: boolean;
+  breakdown: ReputationSignal[];
+}
 
 export interface DeviceItem {
   id: number;

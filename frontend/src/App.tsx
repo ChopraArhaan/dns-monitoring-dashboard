@@ -7,6 +7,7 @@ import { LiveStreamPanel } from "./components/LiveStreamPanel";
 import { OverviewPanel } from "./components/OverviewPanel";
 import { QueryDetailModal } from "./components/QueryDetailModal";
 import { SearchPanel } from "./components/SearchPanel";
+import { ThreatIntelPanel } from "./components/ThreatIntelPanel";
 import type { ActiveTab, DnsEventItem, HealthData, SearchFilters, ThemeMode } from "./types";
 
 function readInitialFilters(): SearchFilters {
@@ -24,7 +25,14 @@ function readInitialFilters(): SearchFilters {
 
 function readInitialTab(): ActiveTab {
   const t = new URLSearchParams(window.location.search).get("tab");
-  if (t === "live" || t === "search" || t === "alerts" || t === "devices" || t === "detectors") {
+  if (
+    t === "live" ||
+    t === "search" ||
+    t === "alerts" ||
+    t === "devices" ||
+    t === "intel" ||
+    t === "detectors"
+  ) {
     return t;
   }
   return "overview";
@@ -160,6 +168,15 @@ export default function App() {
         <button
           type="button"
           role="tab"
+          aria-selected={tab === "intel"}
+          className="tab-btn"
+          onClick={() => setTab("intel")}
+        >
+          Threat Intel
+        </button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={tab === "detectors"}
           className="tab-btn"
           onClick={() => setTab("detectors")}
@@ -191,6 +208,7 @@ export default function App() {
       )}
       {tab === "alerts" && <AlertsPanel onSelectEvent={setSelectedEvent} />}
       {tab === "devices" && <DevicesPanel />}
+      {tab === "intel" && <ThreatIntelPanel />}
       {tab === "detectors" && <DetectorsPanel />}
       {tab === "live" && <LiveStreamPanel onSelectEvent={setSelectedEvent} />}
       {tab === "search" && (

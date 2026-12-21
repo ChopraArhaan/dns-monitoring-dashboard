@@ -187,16 +187,43 @@ async def mark_behavior_expected(
     return _serialize_device(device)
 
 
-@router.delete("/{device_key}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{device_key}")
 async def delete_device_profile(
     device_key: str,
+    cascade: bool = Query(default=True),
     db: AsyncSession = Depends(get_db),
-) -> None:
-    """Delete a device behavioral profile (privacy right-to-delete)."""
+) -> dict[str, Any]:
+    """Delete a device profile (privacy right-to-delete), optionally cascading to events/alerts."""
     device = (
         await db.execute(select(Device).where(Device.device_key == device_key))
     ).scalar_one_or_none()
     if device is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Device not found")
+
+    deleted_events = 0
+    scrubbed_alerts = 0
+    if cascade:
+        ev_rows = (
+            (await db.execute(select(DnsEvent).where(DnsEvent.client_ip == device_key)))
+            .scalars()
+            .all()
+        )
+        deleted_events = len(ev_rows)
+        for ev in ev_rows:
+            await db.delete(ev)
+
+        alert_rows = (
+            (await db.execute(select(Alert).where(Alert.client_ip == device_key))).scalars().all()
+        )
+        scrubbed_alerts = len(alert_rows)
+        for al in alert_rows:
+            al.client_ip = "[deleted]"
+            al.evidence_event_ids = []
+
     await db.delete(device)
     await db.commit()
+    return {
+        "deleted_device": device_key,
+        "deleted_events": deleted_events,
+        "scrubbed_alerts": scrubbed_alerts,
+    }

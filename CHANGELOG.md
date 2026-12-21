@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (Phase 7 & Phase 6 Evidence Closure)
+- Phase 6 acceptance & evidence closure doc (`docs/phase6-acceptance.md`) with Bloom filter FPR curve, `RotatingBloomFilter`, `choose_bloom_params()`, fail-fast missing `pseudonymize_secret` validation, right-to-delete cascade to events/alerts, and 200-trial/level beaconing evaluation with separate tuning/evaluation sets and benign periodic traffic.
+- Threat intelligence schema & Alembic migration `0008_threat_intel` (`enrichment_cache`, `threat_feeds`, `watchlist_iocs`, `hunt_jobs`, `reputation_records`).
+- SSRF guard (`api/app/threat_intel/ssrf.py`) blocking non-http(s) schemes, private/loopback/link-local/metadata IPs, DNS rebinding, and unsafe redirects, with size/time caps.
+- Pluggable enrichment providers (`api/app/threat_intel/providers.py`): `RdapEnricher`, offline-first `GeoIpAsnEnricher`, opt-in `VirusTotalEnricher` & `AbuseIpDbEnricher` with persistent positive/negative caching, rate limits, circuit breakers, and strict privacy gates (`#26`).
+- Abuse feed parser & catalog (`api/app/threat_intel/feeds.py`) for URLhaus, OpenPhish Community, and offline hosts/domain-list imports (`#26`).
+- Unified explainable 0–100 domain reputation scorer (`api/app/threat_intel/reputation.py`, `api/reputation_weights.yaml`) marking unknown signals explicitly as `unknown` (`#27`).
+- ReDoS-safe IOC watchlist, retroactive historical hunt runner, STIX 2.1 bundle importer, and SSRF-guarded TAXII 2.1 polling client (`api/app/threat_intel/hunting.py`) + `/api/v1/intel/*` API (`#28`).
+- `ThreatIntelPanel` UI tab for domain reputation lookup, watchlist CRUD & hunt status, provider privacy matrix, and feed licensing table (`docs/threat-intel-privacy.md`).
+
 ### Added (Phase 6 & Phase 5 Gap Closure)
 - Phase 5 acceptance audit (`docs/phase5-acceptance.md`) and honest evaluation docs (`docs/detection-v2.md`).
 - Upgraded `typosquat_homograph` with Damerau-Levenshtein, keyboard-adjacency, TLD swap, combosquatting, mixed-script detection, UTS #39 confusables fetch script (`api/scripts/update_confusables.py`), and Hypothesis IDN/PSL fuzz tests (`test_fuzz_idn_psl.py`).
