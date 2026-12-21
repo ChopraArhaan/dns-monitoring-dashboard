@@ -62,6 +62,7 @@ class Settings(BaseSettings):
     hunt_batch_size: int = 500
     taxii_enabled: bool = False
     taxii_timeout_s: float = 10.0
+    taxii_allowed_hosts: str = ""
 
     @model_validator(mode="after")
     def validate_pseudonymize_secret(self) -> "Settings":

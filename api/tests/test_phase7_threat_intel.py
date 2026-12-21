@@ -130,7 +130,8 @@ async def test_enrichment_privacy_gates_cache_and_fixtures(db_session: AsyncSess
 
     def handler(request: httpx.Request) -> httpx.Response:
         calls.append(str(request.url))
-        if "rdap.org" in str(request.url):
+        host = request.url.host.lower()
+        if host == "rdap.org":
             return httpx.Response(
                 200,
                 json={
@@ -142,12 +143,12 @@ async def test_enrichment_privacy_gates_cache_and_fixtures(db_session: AsyncSess
                     "status": ["active"],
                 },
             )
-        if "virustotal.com" in str(request.url):
+        if host == "www.virustotal.com":
             return httpx.Response(
                 200,
                 json={"data": {"attributes": {"last_analysis_stats": {"malicious": 4}}}},
             )
-        if "abuseipdb.com" in str(request.url):
+        if host == "api.abuseipdb.com":
             return httpx.Response(
                 200,
                 json={
@@ -234,8 +235,8 @@ async def test_enrichment_provider_fetch_breaker_and_geo_local(
 
     # Direct provider _fetch with MockTransport (no live network)
     def ok_handler(request: httpx.Request) -> httpx.Response:
-        u = str(request.url)
-        if "rdap.org" in u:
+        host = request.url.host.lower()
+        if host == "rdap.org":
             return httpx.Response(
                 200,
                 json={
@@ -247,17 +248,17 @@ async def test_enrichment_provider_fetch_breaker_and_geo_local(
                     "status": ["active"],
                 },
             )
-        if "virustotal.com" in u:
+        if host == "www.virustotal.com":
             return httpx.Response(
                 200,
                 json={"data": {"attributes": {"last_analysis_stats": {"malicious": 3}}}},
             )
-        if "abuseipdb.com" in u:
+        if host == "api.abuseipdb.com":
             return httpx.Response(
                 200,
                 json={"data": {"abuseConfidenceScore": 90, "totalReports": 7, "countryCode": "US"}},
             )
-        if "taxii" in u:
+        if host == "taxii.public.invalid":
             return httpx.Response(
                 200,
                 json={
@@ -276,7 +277,7 @@ async def test_enrichment_provider_fetch_breaker_and_geo_local(
     import socket
 
     orig = socket.getaddrinfo
-    socket.getaddrinfo = lambda *a, **k: [(2, 1, 6, "", ("93.184.216.34", 0))]  # type: ignore[assignment]
+    socket.getaddrinfo = lambda *a, **k: [(2, 1, 6, "", ("93.184.216.34", 0))]
     try:
         r_res = await RdapEnricher(enabled=True, nrd_days=30, transport=transport)._fetch(
             "fresh.invalid", "domain"

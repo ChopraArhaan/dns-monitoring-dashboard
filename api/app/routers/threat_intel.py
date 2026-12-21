@@ -376,12 +376,24 @@ async def import_stix(bundle: dict[str, Any], db: AsyncSession = Depends(get_db)
 async def poll_taxii(
     payload: TaxiiPollRequest, request: Request, db: AsyncSession = Depends(get_db)
 ) -> dict[str, Any]:
-    """Poll a TAXII 2.1 collection endpoint safely (SSRF-guarded)."""
+    """Poll an allowlisted TAXII 2.1 collection endpoint safely (SSRF-guarded)."""
+    from urllib.parse import urlparse
+
     settings: Settings = request.app.state.settings
-    try:
-        return await poll_taxii_collection(
-            db, payload.collection_url, timeout_s=settings.taxii_timeout_s
+    parsed = urlparse(payload.collection_url.strip())
+    host = (parsed.hostname or "").lower()
+    allowed_hosts = {
+        h.strip().lower() for h in settings.taxii_allowed_hosts.split(",") if h.strip()
+    }
+    if parsed.scheme.lower() not in ("http", "https") or host not in allowed_hosts:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="TAXII host is not in TAXII_ALLOWED_HOSTS allowlist",
         )
+    safe_path = parsed.path if parsed.path.startswith("/") else f"/{parsed.path}"
+    safe_url = f"https://{host}{safe_path}"
+    try:
+        return await poll_taxii_collection(db, safe_url, timeout_s=settings.taxii_timeout_s)
     except SsrfBlockedError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except Exception as exc:
