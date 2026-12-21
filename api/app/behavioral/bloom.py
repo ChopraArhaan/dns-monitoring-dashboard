@@ -65,6 +65,70 @@ class CompactBloomFilter:
         return round((1.0 - math.exp(-self.k_hashes * n_items / self.m_bits)) ** self.k_hashes, 5)
 
 
+def choose_bloom_params(expected_items: int, target_fpr: float = 0.01) -> tuple[int, int]:
+    """Compute (m_bits, k_hashes) for a target false-positive rate and item count."""
+    n = max(1, expected_items)
+    p = min(0.5, max(1e-6, target_fpr))
+    m = int(math.ceil(-(n * math.log(p)) / (math.log(2.0) ** 2)))
+    # Round up to full byte boundary
+    m = ((m + 7) // 8) * 8
+    k = max(1, int(round((m / n) * math.log(2.0))))
+    return m, k
+
+
+def bloom_fpr_table(
+    m_bits: int = 8192, k_hashes: int = 5, counts: list[int] | None = None
+) -> list[dict[str, float | int]]:
+    """Return theoretical FPR vs. stored-domain counts for documentation and sizing."""
+    sample_counts = counts or [100, 250, 500, 800, 1000, 1500, 2000]
+    bf = CompactBloomFilter(m_bits=m_bits, k_hashes=k_hashes)
+    return [
+        {
+            "domains": n,
+            "m_bits": m_bits,
+            "k_hashes": k_hashes,
+            "bytes": (m_bits + 7) // 8,
+            "theoretical_fpr": bf.estimated_fpr(n),
+        }
+        for n in sample_counts
+    ]
+
+
+class RotatingBloomFilter:
+    """Two-generation Bloom filter that rotates before saturation so FPR stays bounded."""
+
+    def __init__(
+        self,
+        m_bits: int = 8192,
+        k_hashes: int = 5,
+        rotate_at_items: int = 800,
+    ) -> None:
+        self.m_bits = m_bits
+        self.k_hashes = k_hashes
+        self.rotate_at_items = max(10, rotate_at_items)
+        self.current = CompactBloomFilter(m_bits=m_bits, k_hashes=k_hashes)
+        self.previous = CompactBloomFilter(m_bits=m_bits, k_hashes=k_hashes)
+        self.current_count = 0
+        self.rotations = 0
+
+    def add(self, item: str) -> bool:
+        """Insert item; returns True if item appears newly seen across both generations."""
+        is_new = not (self.current.contains(item) or self.previous.contains(item))
+        if self.current_count >= self.rotate_at_items:
+            self.previous = self.current
+            self.current = CompactBloomFilter(m_bits=self.m_bits, k_hashes=self.k_hashes)
+            self.current_count = 0
+            self.rotations += 1
+        self.current.add(item)
+        if is_new:
+            self.current_count += 1
+        return is_new
+
+    def contains(self, item: str) -> bool:
+        """Return True if item is likely present in active or previous generation."""
+        return self.current.contains(item) or self.previous.contains(item)
+
+
 def resolve_device_identity(
     *,
     client_ip: str,

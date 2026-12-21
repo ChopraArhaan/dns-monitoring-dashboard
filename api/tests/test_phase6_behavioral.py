@@ -180,6 +180,7 @@ async def test_device_profiler_poisoning_protection_diff_and_api() -> None:
         assert r_reset.json()["reset_count"] == 1
 
         r_del = await client.delete("/api/v1/devices/192.168.1.50")
-        assert r_del.status_code == 204
+        assert r_del.status_code == 200
+        assert r_del.json()["deleted_device"] == "192.168.1.50"
 
     await engine.dispose()
