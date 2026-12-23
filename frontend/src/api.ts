@@ -6,10 +6,14 @@ import type {
   DeviceDiff,
   DeviceItem,
   DnsEventItem,
+  GraphResponse,
   HealthData,
   HuntJobItem,
+  IncidentItem,
   IntelProviderItem,
+  MitreCoverage,
   OverviewData,
+  PassiveDnsRow,
   PipelineStatus,
   ProtectedBrandItem,
   ReputationResult,
@@ -17,6 +21,7 @@ import type {
   SearchFilters,
   SearchResponse,
   ThreatFeedItem,
+  TimeTravelSnapshot,
   WatchlistIocItem,
 } from "./types";
 
@@ -296,4 +301,48 @@ export function fetchHunts(): Promise<HuntJobItem[]> {
 
 export function fetchDomainReputation(domain: string): Promise<ReputationResult> {
   return getJson<ReputationResult>(`/api/v1/intel/reputation/${encodeURIComponent(domain)}`);
+}
+
+export function fetchGraphNeighbors(params: {
+  node?: string;
+  hideHubs?: boolean;
+  groupEtld1?: boolean;
+}): Promise<GraphResponse> {
+  const qs = new URLSearchParams();
+  if (params.node) qs.set("node", params.node);
+  qs.set("hide_hubs", String(params.hideHubs ?? true));
+  qs.set("group_etld1", String(params.groupEtld1 ?? true));
+  return getJson<GraphResponse>(`/api/v1/investigation/graph/neighbors?${qs.toString()}`);
+}
+
+export function fetchPassiveDnsDomain(domain: string): Promise<PassiveDnsRow[]> {
+  return getJson<PassiveDnsRow[]>(
+    `/api/v1/investigation/passive-dns/domain/${encodeURIComponent(domain)}`,
+  );
+}
+
+export function fetchPassiveDnsIp(ip: string): Promise<PassiveDnsRow[]> {
+  return getJson<PassiveDnsRow[]>(`/api/v1/investigation/passive-dns/ip/${encodeURIComponent(ip)}`);
+}
+
+export function fetchTimeTravel(atIso: string): Promise<TimeTravelSnapshot> {
+  return getJson<TimeTravelSnapshot>(
+    `/api/v1/investigation/time-travel?at=${encodeURIComponent(atIso)}`,
+  );
+}
+
+export function fetchIncidents(): Promise<IncidentItem[]> {
+  return getJson<IncidentItem[]>("/api/v1/investigation/incidents");
+}
+
+export async function runCorrelation(): Promise<{ incident_count: number }> {
+  const res = await fetch(`${API_URL}/api/v1/investigation/incidents/correlate`, {
+    method: "POST",
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as { incident_count: number };
+}
+
+export function fetchMitreCoverage(): Promise<MitreCoverage> {
+  return getJson<MitreCoverage>("/api/v1/investigation/mitre");
 }

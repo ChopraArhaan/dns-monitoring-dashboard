@@ -3,6 +3,7 @@ import { fetchHealth } from "./api";
 import { AlertsPanel } from "./components/AlertsPanel";
 import { DetectorsPanel } from "./components/DetectorsPanel";
 import { DevicesPanel } from "./components/DevicesPanel";
+import { InvestigationPanel } from "./components/InvestigationPanel";
 import { LiveStreamPanel } from "./components/LiveStreamPanel";
 import { OverviewPanel } from "./components/OverviewPanel";
 import { QueryDetailModal } from "./components/QueryDetailModal";
@@ -31,6 +32,7 @@ function readInitialTab(): ActiveTab {
     t === "alerts" ||
     t === "devices" ||
     t === "intel" ||
+    t === "investigation" ||
     t === "detectors"
   ) {
     return t;
@@ -177,6 +179,15 @@ export default function App() {
         <button
           type="button"
           role="tab"
+          aria-selected={tab === "investigation"}
+          className="tab-btn"
+          onClick={() => setTab("investigation")}
+        >
+          Investigation
+        </button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={tab === "detectors"}
           className="tab-btn"
           onClick={() => setTab("detectors")}
@@ -209,6 +220,7 @@ export default function App() {
       {tab === "alerts" && <AlertsPanel onSelectEvent={setSelectedEvent} />}
       {tab === "devices" && <DevicesPanel />}
       {tab === "intel" && <ThreatIntelPanel />}
+      {tab === "investigation" && <InvestigationPanel />}
       {tab === "detectors" && <DetectorsPanel />}
       {tab === "live" && <LiveStreamPanel onSelectEvent={setSelectedEvent} />}
       {tab === "search" && (

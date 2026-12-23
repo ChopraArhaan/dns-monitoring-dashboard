@@ -145,7 +145,9 @@ class BeaconingDetector(Detector):
         min_queries = int(self.config.get("min_queries", 6))
         min_duration = float(self.config.get("min_duration_seconds", 15.0))
         max_cv = float(self.config.get("max_cv", 0.35))
-        severity = int(self.config.get("severity", 80))
+        # Timing-only beaconing alerts are capped at low severity (<= 39) until
+        # corroborated by independent signals in the attack-chain correlator.
+        severity = min(39, int(self.config.get("severity", 35)))
 
         key = f"{client_ip}:{reg}"
         dq = self._series.get(key)
