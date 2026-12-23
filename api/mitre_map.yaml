@@ -1,0 +1,18 @@
+# Detector -> MITRE ATT&CK technique IDs (validated against mitre_attack_pinned.json)
+version: 1
+mappings:
+  dns_tunneling: ["T1071.004", "T1048.003"]
+  ml_dga: ["T1568.002"]
+  fast_flux: ["T1568.001"]
+  dns_spoofing: ["T1557"]
+  dns_rebinding: ["T1046"]
+  typosquat_homograph: ["T1583.001"]
+  c2_beaconing: ["T1071.004"]
+  nxdomain_burst: ["T1568.002"]
+  query_rate_spike: ["T1498"]
+  suspicious_tld: ["T1583.001"]
+  long_label_depth: ["T1071.004"]
+  record_abuse: ["T1071.004"]
+  blocklist_match: ["T1583"]
+  entropy_ngram: ["T1568.002"]
+  ioc_retroactive_hunt: ["T1071.004"]

@@ -18,6 +18,7 @@ from app.routers.detectors import router as detectors_router
 from app.routers.devices import router as devices_router
 from app.routers.events import router as events_router
 from app.routers.ingest import router as ingest_router
+from app.routers.investigation import router as investigation_router
 from app.routers.metrics import router as metrics_router
 from app.routers.stream import router as stream_router
 from app.routers.threat_intel import router as threat_intel_router
@@ -101,6 +102,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(detectors_router)
     application.include_router(devices_router)
     application.include_router(threat_intel_router)
+    application.include_router(investigation_router)
 
     @application.get("/health", response_model=HealthResponse, tags=["system"])
     async def health(db: AsyncSession = Depends(get_db)) -> HealthResponse:

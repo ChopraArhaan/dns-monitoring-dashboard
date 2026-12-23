@@ -1,6 +1,81 @@
 export type ThemeMode = "dark" | "light" | "system";
 export type ActiveTab =
-  "overview" | "alerts" | "devices" | "intel" | "detectors" | "live" | "search";
+  "overview" | "alerts" | "devices" | "intel" | "investigation" | "detectors" | "live" | "search";
+
+export interface GraphNode {
+  id: string;
+  kind: string;
+  label: string;
+  is_hub: boolean;
+  alerted: boolean;
+}
+
+export interface GraphEdge {
+  source: string;
+  target: string;
+  relation: string;
+  count: number;
+  rtypes: string[];
+  first_seen: string;
+  last_seen: string;
+}
+
+export interface GraphResponse {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  truncated: boolean;
+  limits: { max_nodes: number; max_edges: number; hops: number };
+}
+
+export interface PassiveDnsRow {
+  rrname: string;
+  rrtype: string;
+  rdata: string;
+  count: number;
+  first_seen: string;
+  last_seen: string;
+  sensor_id: string;
+}
+
+export interface TimeTravelSnapshot {
+  at_time: string;
+  outside_retention: boolean;
+  retention_cutoff: string;
+  event_count: number;
+  top_domains: CountItem[];
+  top_clients: CountItem[];
+  open_alerts: Array<{ id: number; detector: string; severity: number; title: string }>;
+}
+
+export interface IncidentItem {
+  id: number;
+  title: string;
+  status: string;
+  severity: number;
+  confidence: number;
+  primary_client: string | null;
+  entities: string[];
+  finding_ids: number[];
+  mitre_techniques: string[];
+  reasons: string[];
+  timeline: Array<{
+    alert_id: number;
+    detector: string;
+    severity: number;
+    title: string;
+    timestamp: string;
+  }>;
+  tags: string[];
+  first_seen: string;
+  last_seen: string;
+}
+
+export interface MitreCoverage {
+  metadata: { source?: string; version?: string; pinned_date?: string; license?: string };
+  techniques: Record<string, { name: string; tactic: string; kill_chain_order: number }>;
+  mappings: Record<string, string[]>;
+  unknown_ids: string[];
+}
 
 export interface IntelProviderItem {
   name: string;

@@ -1,0 +1,33 @@
+# Attack-chain correlation rules & popularity/hub penalty configuration (Phase 8)
+version: 1
+time_window_seconds: 3600
+min_link_score: 1.0
+
+weights:
+  shared_client: 1.2
+  shared_domain: 1.5
+  shared_etld1: 1.0
+  kill_chain_progression: 0.8
+
+# Widely shared hubs that MUST NOT merge unrelated clients into one incident
+hub_allowlist:
+  - google.com
+  - googleapis.com
+  - cloudflare.com
+  - cloudflare-dns.com
+  - amazonaws.com
+  - microsoft.com
+  - akamai.net
+  - fastly.net
+  - 8.8.8.8
+  - 8.8.4.4
+  - 1.1.1.1
+  - 9.9.9.9
+
+# Popularity penalty: domain shared by >= hub_client_threshold distinct clients is a hub
+hub_client_threshold: 5
+
+# Corroboration escalation (elevates timing-only low-severity beaconing)
+escalation:
+  corroborated_min_distinct_detectors: 2
+  beaconing_corroborated_severity: 82

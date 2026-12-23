@@ -64,6 +64,13 @@ class Settings(BaseSettings):
     taxii_timeout_s: float = 10.0
     taxii_allowed_hosts: str = ""
 
+    # Investigation, passive DNS & correlation (Phase 8)
+    retention_passive_dns_days: int = 365
+    graph_max_nodes: int = 250
+    graph_max_edges: int = 500
+    mitre_map_path: str = "mitre_map.yaml"
+    correlation_config_path: str = "correlation_rules.yaml"
+
     @model_validator(mode="after")
     def validate_pseudonymize_secret(self) -> "Settings":
         """Fail fast if pseudonymization is enabled without an explicit secret."""

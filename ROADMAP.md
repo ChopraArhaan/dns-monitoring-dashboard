@@ -50,9 +50,9 @@ This roadmap tracks the evolution of `ChopraArhaan/dns-monitoring-dashboard` fro
 - [x] #28 Build IOC watchlist, retroactive historical hunting, and optional STIX/TAXII import
 
 ## Phase 8 – Investigation tooling
-- [ ] #29 Build interactive relationship graph (client <-> domain <-> IP <-> ASN)
-- [ ] #30 Implement time-travel replay and passive-DNS resolution history
-- [ ] #31 Add attack-chain correlation into incidents, MITRE ATT&CK mapping, and analyst notes
+- [x] #29 Build interactive relationship graph (client <-> domain <-> IP <-> ASN)
+- [x] #30 Implement time-travel replay and passive-DNS resolution history
+- [x] #31 Add attack-chain correlation into incidents, MITRE ATT&CK mapping, and analyst notes
 
 ## Phase 9 – Response, alerting & integrations
 - [ ] #32 Implement notification channels (email, Slack, Discord, Telegram, webhook) with routing & quiet hours

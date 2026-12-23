@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (Phase 8 & Phase 7 Evidence Closure)
+- Phase 7 acceptance doc (`docs/phase7-acceptance.md`) and timing-only beaconing severity cap (`<= 39`, escalates to `82` when corroborated by independent signals in correlation).
+- Investigation schema & Alembic migration `0009_investigation` (`passive_dns`, `incidents`, `analyst_notes`).
+- Pinned MITRE ATT&CK Enterprise DNS subset (`api/app/investigation/mitre_attack_pinned.json`, v16.1), `api/mitre_map.yaml`, `api/correlation_rules.yaml`, and `api/scripts/update_mitre.py`.
+- Bounded server-side relationship graph (`api/app/investigation/graph.py`) with hub hiding, eTLD+1 grouping, hard node/edge caps, and `truncated` flag (`#29`).
+- Idempotent batched passive-DNS upsert, domain/reverse-IP history, and time-travel snapshots with retention-boundary flags (`api/app/investigation/passive_dns.py`) (`#30`).
+- Attack-chain correlation engine with hub/popularity penalty, kill-chain ordering, corroboration severity escalation, and XSS-safe note sanitizer (`api/app/investigation/correlator.py`, `api/scripts/eval_correlation.py`) (`#31`).
+- `/api/v1/investigation/*` API router and `InvestigationPanel` UI tab (accessible graph table fallback, passive-DNS, time-travel, incidents, MITRE coverage).
+
 ### Added (Phase 7 & Phase 6 Evidence Closure)
 - Phase 6 acceptance & evidence closure doc (`docs/phase6-acceptance.md`) with Bloom filter FPR curve, `RotatingBloomFilter`, `choose_bloom_params()`, fail-fast missing `pseudonymize_secret` validation, right-to-delete cascade to events/alerts, and 200-trial/level beaconing evaluation with separate tuning/evaluation sets and benign periodic traffic.
 - Threat intelligence schema & Alembic migration `0008_threat_intel` (`enrichment_cache`, `threat_feeds`, `watchlist_iocs`, `hunt_jobs`, `reputation_records`).
