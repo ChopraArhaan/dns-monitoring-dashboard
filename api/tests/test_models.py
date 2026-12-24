@@ -93,6 +93,10 @@ def test_alembic_upgrade_head(tmp_path: Path) -> None:
         "passive_dns",
         "incidents",
         "analyst_notes",
+        "notification_channels",
+        "notification_deliveries",
+        "block_actions",
+        "honeytokens",
         "alembic_version",
     }.issubset(tables)
     assert Client.__tablename__ == "clients"

@@ -55,10 +55,10 @@ This roadmap tracks the evolution of `ChopraArhaan/dns-monitoring-dashboard` fro
 - [x] #31 Add attack-chain correlation into incidents, MITRE ATT&CK mapping, and analyst notes
 
 ## Phase 9 – Response, alerting & integrations
-- [ ] #32 Implement notification channels (email, Slack, Discord, Telegram, webhook) with routing & quiet hours
-- [ ] #33 Add blocklist exports (hosts, RPZ, Pi-hole, Unbound/BIND) and approval-gated auto-block workflow
-- [ ] #34 Implement honeytoken canary domains
-- [ ] #35 Add SIEM/Prometheus exports and auto-generated PDF/Markdown incident reports
+- [x] #32 Implement notification channels (email, Slack, Discord, Telegram, webhook) with routing & quiet hours
+- [x] #33 Add blocklist exports (hosts, RPZ, Pi-hole, Unbound/BIND) and approval-gated auto-block workflow
+- [x] #34 Implement honeytoken canary domains
+- [x] #35 Add SIEM/Prometheus exports and auto-generated PDF/Markdown incident reports
 
 ## Phase 10 – AI-assisted analyst features
 - [ ] #36 Build safe natural-language to validated DSL query translator

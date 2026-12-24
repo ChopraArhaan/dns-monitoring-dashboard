@@ -7,6 +7,7 @@ import { InvestigationPanel } from "./components/InvestigationPanel";
 import { LiveStreamPanel } from "./components/LiveStreamPanel";
 import { OverviewPanel } from "./components/OverviewPanel";
 import { QueryDetailModal } from "./components/QueryDetailModal";
+import { ResponsePanel } from "./components/ResponsePanel";
 import { SearchPanel } from "./components/SearchPanel";
 import { ThreatIntelPanel } from "./components/ThreatIntelPanel";
 import type { ActiveTab, DnsEventItem, HealthData, SearchFilters, ThemeMode } from "./types";
@@ -33,6 +34,7 @@ function readInitialTab(): ActiveTab {
     t === "devices" ||
     t === "intel" ||
     t === "investigation" ||
+    t === "response" ||
     t === "detectors"
   ) {
     return t;
@@ -188,6 +190,15 @@ export default function App() {
         <button
           type="button"
           role="tab"
+          aria-selected={tab === "response"}
+          className="tab-btn"
+          onClick={() => setTab("response")}
+        >
+          Response
+        </button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={tab === "detectors"}
           className="tab-btn"
           onClick={() => setTab("detectors")}
@@ -221,6 +232,7 @@ export default function App() {
       {tab === "devices" && <DevicesPanel />}
       {tab === "intel" && <ThreatIntelPanel />}
       {tab === "investigation" && <InvestigationPanel />}
+      {tab === "response" && <ResponsePanel />}
       {tab === "detectors" && <DetectorsPanel />}
       {tab === "live" && <LiveStreamPanel onSelectEvent={setSelectedEvent} />}
       {tab === "search" && (

@@ -23,6 +23,7 @@ def test_settings_invalid_log_level() -> None:
 def test_settings_env_override(monkeypatch: pytest.MonkeyPatch) -> None:
     """Environment variables override defaults cleanly."""
     monkeypatch.setenv("API_ENV", "production")
+    monkeypatch.setenv("ADMIN_TOKEN", "prod-test-token")
     monkeypatch.setenv("API_LOG_LEVEL", "WARNING")
     monkeypatch.setenv("API_CORS_ORIGINS", "https://dns.example.com, https://admin.example.com")
 
