@@ -1,6 +1,14 @@
 export type ThemeMode = "dark" | "light" | "system";
 export type ActiveTab =
-  "overview" | "alerts" | "devices" | "intel" | "investigation" | "detectors" | "live" | "search";
+  | "overview"
+  | "alerts"
+  | "devices"
+  | "intel"
+  | "investigation"
+  | "response"
+  | "detectors"
+  | "live"
+  | "search";
 
 export interface GraphNode {
   id: string;

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (Phase 9 & Phase 8 Evidence Closure)
+- Phase 8 acceptance doc (`docs/phase8-acceptance.md`) and 200-scenario randomized correlation evaluation (`api/scripts/eval_correlation.py`: `100.00%` correct grouping, `0.00%` false-merge rate, `2.33×` alerts/incident reduction).
+- Step 0.5 minimal admin gate (`api/app/core/security.py`): constant-time `ADMIN_TOKEN` Bearer check, fail-fast in production/staging, write-only encrypted secret storage with last-4 masking.
+- Response schema & Alembic migration `0010_response` (`notification_channels`, `notification_deliveries`, `block_actions`, `honeytokens`).
+- Notification safety formatting (defanging, control/bidi stripping, per-channel escaping), DST-aware quiet hours, HMAC-signed webhooks, and idempotent delivery log (`api/app/response/notifications.py`) (`#32`).
+- Strict hostname validation, hard-coded NEVER-BLOCK safety list, collateral dry-run estimates, approval/rollback lifecycle, and injection-safe exporters (`hosts`, `plain`, `rpz`, `pihole`, `unbound`, `bind` with `ETag`) (`api/app/response/blocklists.py`) (`#33`).
+- Passive honeytoken canary generator & matcher with scanner ignore list (`api/app/response/honeytokens.py`) (`#34`).
+- RFC 5424 syslog CEF exporter, OpenSearch bulk NDJSON exporter, and SHA-256-hashed Markdown/PDF incident reports with redacted variant (`api/app/response/siem_reports.py`) (`#35`).
+- `/api/v1/response/*` API router, `ResponsePanel` UI tab (sessionStorage token bar), and safety documentation (`docs/response-safety.md`).
+
 ### Added (Phase 8 & Phase 7 Evidence Closure)
 - Phase 7 acceptance doc (`docs/phase7-acceptance.md`) and timing-only beaconing severity cap (`<= 39`, escalates to `82` when corroborated by independent signals in correlation).
 - Investigation schema & Alembic migration `0009_investigation` (`passive_dns`, `incidents`, `analyst_notes`).

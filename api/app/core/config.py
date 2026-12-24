@@ -71,6 +71,22 @@ class Settings(BaseSettings):
     mitre_map_path: str = "mitre_map.yaml"
     correlation_config_path: str = "correlation_rules.yaml"
 
+    # Response, alerting & Step 0.5 admin gate (Phase 9)
+    admin_token: str = ""
+    notification_encryption_key: str = ""
+    blocklist_export_token: str = ""
+    auto_block_enabled: bool = False
+    auto_block_max_per_day: int = 10
+
+    @model_validator(mode="after")
+    def validate_admin_token_in_prod(self) -> "Settings":
+        """Refuse to start in production/staging without an explicit ADMIN_TOKEN."""
+        if self.api_env.lower() in {"production", "prod", "staging"} and not (
+            self.admin_token.strip()
+        ):
+            raise ValueError("admin_token must be set when api_env is production or staging")
+        return self
+
     @model_validator(mode="after")
     def validate_pseudonymize_secret(self) -> "Settings":
         """Fail fast if pseudonymization is enabled without an explicit secret."""
