@@ -27,6 +27,7 @@ from app.response.siem_reports import (
     render_incident_markdown,
     render_minimal_pdf,
 )
+from app.threat_intel.ssrf import SsrfBlockedError, validate_outbound_url
 
 router = APIRouter(prefix="/api/v1/response", tags=["response"])
 
@@ -114,6 +115,16 @@ async def create_channel(
 ) -> dict[str, Any]:
     """Create a notification channel with encrypted write-only secret."""
     settings: Settings = request.app.state.settings
+    if payload.channel_type == "webhook" and payload.secret.strip().startswith(
+        ("http://", "https://")
+    ):
+        try:
+            validate_outbound_url(payload.secret.strip(), allow_http=False)
+        except SsrfBlockedError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Webhook URL blocked by SSRF policy: {exc}",
+            ) from exc
     ch = NotificationChannel(
         name=payload.name,
         channel_type=payload.channel_type,

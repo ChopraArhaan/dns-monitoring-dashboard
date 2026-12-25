@@ -6,6 +6,7 @@ export type ActiveTab =
   | "intel"
   | "investigation"
   | "response"
+  | "ai"
   | "detectors"
   | "live"
   | "search";

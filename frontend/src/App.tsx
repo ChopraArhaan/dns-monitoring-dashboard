@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { fetchHealth } from "./api";
+import { AiAssistantPanel } from "./components/AiAssistantPanel";
 import { AlertsPanel } from "./components/AlertsPanel";
+import { AskBar } from "./components/AskBar";
 import { DetectorsPanel } from "./components/DetectorsPanel";
 import { DevicesPanel } from "./components/DevicesPanel";
 import { InvestigationPanel } from "./components/InvestigationPanel";
@@ -35,6 +37,7 @@ function readInitialTab(): ActiveTab {
     t === "intel" ||
     t === "investigation" ||
     t === "response" ||
+    t === "ai" ||
     t === "detectors"
   ) {
     return t;
@@ -199,6 +202,15 @@ export default function App() {
         <button
           type="button"
           role="tab"
+          aria-selected={tab === "ai"}
+          className="tab-btn"
+          onClick={() => setTab("ai")}
+        >
+          AI Analyst
+        </button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={tab === "detectors"}
           className="tab-btn"
           onClick={() => setTab("detectors")}
@@ -225,6 +237,8 @@ export default function App() {
         </button>
       </nav>
 
+      <AskBar />
+
       {tab === "overview" && (
         <OverviewPanel onDrillDown={handleDrillDown} onOpenAlerts={() => setTab("alerts")} />
       )}
@@ -233,6 +247,7 @@ export default function App() {
       {tab === "intel" && <ThreatIntelPanel />}
       {tab === "investigation" && <InvestigationPanel />}
       {tab === "response" && <ResponsePanel />}
+      {tab === "ai" && <AiAssistantPanel />}
       {tab === "detectors" && <DetectorsPanel />}
       {tab === "live" && <LiveStreamPanel onSelectEvent={setSelectedEvent} />}
       {tab === "search" && (

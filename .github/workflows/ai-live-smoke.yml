@@ -1,0 +1,42 @@
+name: AI Live Provider Smoke Test (Manual/Nightly)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 4 * * *"
+
+jobs:
+  smoke:
+    name: Live Provider Smoke Check
+    runs-on: ubuntu-latest
+    if: ${{ secrets.AI_LIVE_TEST_ENDPOINT != '' && secrets.AI_LIVE_TEST_MODEL != '' }}
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e ".[dev]"
+      - name: Run live provider structured-output smoke check
+        env:
+          AI_LIVE_TEST_ENDPOINT: ${{ secrets.AI_LIVE_TEST_ENDPOINT }}
+          AI_LIVE_TEST_MODEL: ${{ secrets.AI_LIVE_TEST_MODEL }}
+          AI_LIVE_TEST_API_KEY: ${{ secrets.AI_LIVE_TEST_API_KEY }}
+        run: |
+          python -c "
+          import asyncio, os
+          from app.ai.provider import OpenAICompatibleProvider
+          from app.ai.nl_query import translate_nl_query
+          async def main():
+              p = OpenAICompatibleProvider(
+                  name='openai_compatible',
+                  endpoint=os.environ['AI_LIVE_TEST_ENDPOINT'],
+                  model=os.environ['AI_LIVE_TEST_MODEL'],
+                  api_key=os.environ.get('AI_LIVE_TEST_API_KEY', ''),
+              )
+              res = await translate_nl_query('high severity alerts last 24 hours', p)
+              print('Live smoke result:', res['query'], 'ai_generated=', res['ai_generated'])
+          asyncio.run(main())
+          "
