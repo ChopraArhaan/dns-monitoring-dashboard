@@ -61,6 +61,20 @@ def test_defang_quiet_hours_and_webhook_signing() -> None:
         severity=95,
         critical_override=True,
     )
+    # Valid DST transition checks (America/New_York spring forward & fall back)
+    spring_utc = datetime(2026, 3, 8, 6, 30, tzinfo=UTC)  # 01:30 EST (before 02:00 jump)
+    assert is_in_quiet_hours(
+        now_utc=spring_utc, start_hour=22, end_hour=7, tz_name="America/New_York", severity=40
+    )
+    spring_after_utc = datetime(2026, 3, 8, 11, 30, tzinfo=UTC)  # 07:30 EDT (after jump)
+    assert not is_in_quiet_hours(
+        now_utc=spring_after_utc, start_hour=22, end_hour=7, tz_name="America/New_York", severity=40
+    )
+    fall_utc = datetime(2026, 11, 1, 11, 30, tzinfo=UTC)  # 06:30 EST (still in quiet hours)
+    assert is_in_quiet_hours(
+        now_utc=fall_utc, start_hour=22, end_hour=7, tz_name="America/New_York", severity=40
+    )
+
     body, sig = sign_webhook_payload({"event": "alert"}, "whsec", 1700000000)
     assert body == '{"event":"alert"}' and sig.startswith("t=1700000000,v1=")
 
@@ -159,6 +173,18 @@ async def test_phase9_api_admin_gate_blocks_honeytokens_and_reports(tmp_path: Pa
             json={"name": "ops", "channel_type": "webhook", "secret": "whsec-12345"},
         )
         assert r_unauth.status_code == 401
+
+        # SSRF guard blocks loopback/metadata webhook URLs
+        r_ssrf = await client.post(
+            "/api/v1/response/channels",
+            headers=auth,
+            json={
+                "name": "bad-wh",
+                "channel_type": "webhook",
+                "secret": "https://169.254.169.254/latest/meta-data",
+            },
+        )
+        assert r_ssrf.status_code == 400
 
         # Authenticated channel creation never returns plaintext secret
         r_ch = await client.post(

@@ -61,8 +61,8 @@ This roadmap tracks the evolution of `ChopraArhaan/dns-monitoring-dashboard` fro
 - [x] #35 Add SIEM/Prometheus exports and auto-generated PDF/Markdown incident reports
 
 ## Phase 10 – AI-assisted analyst features
-- [ ] #36 Build safe natural-language to validated DSL query translator
-- [ ] #37 Add 'Explain this alert' AI summaries and daily/weekly activity digests
+- [x] #36 Build safe natural-language to validated DSL query translator
+- [x] #37 Add 'Explain this alert' AI summaries and daily/weekly activity digests
 
 ## Phase 11 – Security hardening, auth & multi-tenancy
 - [ ] #38 Implement authentication (JWT + refresh, Argon2, optional OIDC/SSO, TOTP 2FA) and RBAC

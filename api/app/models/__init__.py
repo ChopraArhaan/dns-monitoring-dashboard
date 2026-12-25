@@ -1,5 +1,6 @@
 """ORM models package."""
 
+from app.models.ai import AiAuditLog, AiConfig, AiDigest, AiSummaryCache
 from app.models.alert import Alert
 from app.models.brands import ProtectedBrand
 from app.models.client import Client
@@ -24,6 +25,10 @@ from app.models.threat_intel import (
 )
 
 __all__ = [
+    "AiAuditLog",
+    "AiConfig",
+    "AiDigest",
+    "AiSummaryCache",
     "Alert",
     "AllowlistEntry",
     "AnalystNote",

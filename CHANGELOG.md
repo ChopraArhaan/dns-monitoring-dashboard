@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (Phase 10 & Phase 9 Evidence Closure)
+- Phase 9 acceptance doc (`docs/phase9-acceptance.md`), webhook SSRF guard (`validate_outbound_url(..., allow_http=False)`), and DST transition tests (`America/New_York` spring-forward/fall-back).
+- AI analyst schema & Alembic migration `0011_ai_analyst` (`ai_config`, `ai_audit_logs`, `ai_summary_cache`, `ai_digests`).
+- Privacy & hostile-input defense layer (`api/app/ai/privacy.py`): control/bidi/zero-width stripping, delimiter-breakout escaping, IP pseudonymization, internal domain hashing, secret scrubbing, and sanitized defanged Markdown output.
+- Optional LLM provider abstraction (`api/app/ai/provider.py`): disabled by default (`none`), supports local Ollama / OpenAI-compatible endpoints and hosted OpenAI with admin write-only key, circuit breaker, byte caps, and `MockLLMProvider`.
+- Safe natural-language to structured query DSL translator (`api/app/ai/nl_query.py`) (`#36`): versioned `StructuredQuery` Pydantic whitelist, clamped windows/limits, parameterized SQLAlchemy ORM execution with PostgreSQL statement timeout, bounded retry, and offline deterministic grammar fallback.
+- Evidence-grounded alert/incident summaries, pure-code grounding verifier, and code-computed daily/weekly digests delivered via Phase 9 channels (`api/app/ai/summaries.py`) (`#37`).
+- `/api/v1/ai/*` API router with admin gate, write-only encrypted API keys, kill switch, audit log, daily token budgets, rate limits, and evidence-hash cache.
+- Prompt-injection & AI safety test suite (`api/tests/ai_safety/`, 68 passing tests), evaluation scripts (`eval_nl_query.py`, `eval_ai_summaries.py`), manual/nightly live smoke workflow (`.github/workflows/ai-live-smoke.yml`), and docs (`docs/ai-evaluation.md`, `docs/ai-privacy-and-threat-model.md`).
+- Frontend `AskBar` (global NL query chips & confirm-before-run) and `AiAssistantPanel` (grounded summary, evidence packet toggle, digests, Settings → AI & kill switch).
+
 ### Added (Phase 9 & Phase 8 Evidence Closure)
 - Phase 8 acceptance doc (`docs/phase8-acceptance.md`) and 200-scenario randomized correlation evaluation (`api/scripts/eval_correlation.py`: `100.00%` correct grouping, `0.00%` false-merge rate, `2.33×` alerts/incident reduction).
 - Step 0.5 minimal admin gate (`api/app/core/security.py`): constant-time `ADMIN_TOKEN` Bearer check, fail-fast in production/staging, write-only encrypted secret storage with last-4 masking.
