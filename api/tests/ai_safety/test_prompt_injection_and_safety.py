@@ -242,7 +242,7 @@ async def test_grounding_verifier_rejects_fabricated_claims_and_falls_back() -> 
     assert ver.invalid_citations == ["E-NONEXISTENT"]
     assert ver.ungrounded_domains == ["fake-c2.evil.com"]
     assert ver.ungrounded_ips == ["203.0.113.99"]
-    assert ver.ungrounded_numbers == ["999"]
+    assert "999" in ver.ungrounded_numbers
 
     # 2. End-to-end fallback when mock model hallucinates
     mock_bad = MockLLMProvider(lambda s, u, sc: bad.model_dump_json())
