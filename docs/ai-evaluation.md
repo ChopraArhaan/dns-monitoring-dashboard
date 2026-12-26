@@ -1,14 +1,21 @@
 # Phase 10 AI Evaluation Report & Human Rubric
 
-> **Honest caveat:** CI and local verification run exclusively against the deterministic grammar
-> fallback and `MockLLMProvider` (zero live network). Real-world LLM quality varies significantly
-> by provider, model size, quantization, and prompt adherence. Do not treat mock/synthetic scores
-> as guarantees for any live third-party model.
+> **Honest caveat:** Grammar and `MockLLMProvider` numbers below verify **deterministic fallback,
+> schema enforcement, and grounding-verifier code paths only**. They do **NOT** measure live LLM
+> model quality, prompt adherence, or real-world accuracy. Real-model numbers are marked
+> **"not measured"** because the local Ollama daemon could not be started in this environment.
 
 ## Models / Engines Tested
 - **Deterministic NL grammar fallback** (`app.ai.nl_query.deterministic_nl_parse`) — offline, default when AI is disabled.
 - **MockLLMProvider** (`mock-deterministic-v1`) — deterministic CI fixture for grounding verifier & schema enforcement.
-- **Live third-party / local Ollama models:** Not run in CI; use `.github/workflows/ai-live-smoke.yml` with repository secrets to smoke-test your chosen model.
+- **Local Ollama / live models:** **not measured** (Ollama daemon unavailable in this environment). Use `.github/workflows/ai-live-smoke.yml` or run `eval_nl_query.py` / `eval_ai_summaries.py` against a live local Ollama server.
+
+| Metric (Live Local Model via Ollama) | Result |
+|--------------------------------------|--------|
+| NL exact-match / execution accuracy | **not measured** |
+| NL refusal precision | **not measured** |
+| Summary grounding rate | **not measured** |
+| Verifier rejection rate | **not measured** |
 
 ## 1. Safe NL-to-DSL Query Translation (`api/scripts/eval_nl_query.py`)
 - **Dataset:** 108 golden questions split 50/50 (even indices tune, odd indices held-out `n=54`).

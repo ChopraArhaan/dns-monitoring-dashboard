@@ -122,7 +122,7 @@ def build_alert_evidence_packet(
     max_events: int = 8,
 ) -> EvidencePacket:
     """Assemble a bounded, secret-free evidence packet for an alert."""
-    mm = minimizer or DataMinimizer()
+    mm = minimizer or DataMinimizer(pseudonymize_ips=False, hash_internal_domains=False)
     items: list[EvidenceItem] = [
         EvidenceItem(id="E-DET", kind="meta", label="Detector", value=str(alert.detector)),
         EvidenceItem(id="E-SEV", kind="metric", label="Severity", value=str(alert.severity)),
@@ -220,7 +220,7 @@ def build_incident_evidence_packet(
     max_bytes: int = 8192,
 ) -> EvidencePacket:
     """Assemble a bounded, secret-free evidence packet for a correlated incident."""
-    mm = minimizer or DataMinimizer()
+    mm = minimizer or DataMinimizer(pseudonymize_ips=False, hash_internal_domains=False)
     items: list[EvidenceItem] = [
         EvidenceItem(
             id="E-TITLE",
