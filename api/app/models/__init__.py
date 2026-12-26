@@ -23,6 +23,7 @@ from app.models.response import (
 )
 from app.models.rollup import DnsRollup1h, DnsRollup1m
 from app.models.saved_view import SavedView
+from app.models.sensors import SensorRegistration, SensorReplayNonce
 from app.models.threat_intel import (
     EnrichmentCache,
     HuntJob,
@@ -59,6 +60,8 @@ __all__ = [
     "ProtectedBrand",
     "ReputationRecord",
     "SavedView",
+    "SensorRegistration",
+    "SensorReplayNonce",
     "StreamTicket",
     "ThreatFeed",
     "User",
