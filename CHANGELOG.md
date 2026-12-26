@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (Phase 11 & Phase 10 Evidence Closure)
+- **PR 1 (`#65`) Phase 10 closure:** `docs/phase10-acceptance.md`, fail-fast HMAC secret in `DataMinimizer`, `deploy/postgres/init-readonly-role.sql`, DB-level read-only NL execution, `nl_query.py` coverage raised to **96%**, and live Ollama eval marked honestly as **not measured**.
+- **PR 2 (`#66`) Auth, RBAC & audit (`#38`):** Migration `0012_auth_rbac_audit`, Argon2id password hashing + offline breached-password list, JWT access tokens (PyJWT, pinned `HS256`), rotating refresh tokens with **family-wide reuse revocation**, httpOnly cookies + double-submit CSRF, one-time admin bootstrap, TOTP 2FA + single-use recovery codes, OIDC/PKCE `S256` helpers (pinned `RS256`), single-use SSE tickets, RBAC permission matrix + route inventory test, append-only SHA-256 hash-chained audit log, and `AuthPanel.tsx`.
+- **PR 3 (`#67`) Hardening, multi-sensor & leader election (`#39`, `#58`):** Strict CSP (no `unsafe-inline`), HSTS, `nosniff`, body-size cap (`413`), sliding-window rate limiter (`429`), migration `0013_multisensor_leader`, remote sensor enrollment/heartbeat with spoofed `sensor_id` (`403`), replay nonce (`409`), and clock-skew (`400`) guards, PostgreSQL advisory-lock leader election with fencing tokens, and `docs/adr/0003-sites-vs-multitenancy.md`.
+- **PR 4 Privacy, threat model & supply chain (`#40`):** Per-data-class retention dry-run, GDPR subject export & cascading delete, envelope encryption key rotation (`/api/v1/privacy/*`), `docs/threat-model.md` (STRIDE + Mermaid), `docs/deployment-hardening.md`, updated `SECURITY.md`, and `.github/workflows/supply-chain.yml` (`pip-audit`, `npm audit`, Trivy, CycloneDX SBOM).
+
 ### Added (Phase 10 & Phase 9 Evidence Closure)
 - Phase 9 acceptance doc (`docs/phase9-acceptance.md`), webhook SSRF guard (`validate_outbound_url(..., allow_http=False)`), and DST transition tests (`America/New_York` spring-forward/fall-back).
 - AI analyst schema & Alembic migration `0011_ai_analyst` (`ai_config`, `ai_audit_logs`, `ai_summary_cache`, `ai_digests`).
