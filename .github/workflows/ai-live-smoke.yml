@@ -9,17 +9,32 @@ jobs:
   smoke:
     name: Live Provider Smoke Check
     runs-on: ubuntu-latest
-    if: ${{ secrets.AI_LIVE_TEST_ENDPOINT != '' && secrets.AI_LIVE_TEST_MODEL != '' }}
     defaults:
       run:
         working-directory: api
     steps:
+      - name: Check live-provider secrets
+        id: check
+        env:
+          AI_LIVE_TEST_ENDPOINT: ${{ secrets.AI_LIVE_TEST_ENDPOINT }}
+          AI_LIVE_TEST_MODEL: ${{ secrets.AI_LIVE_TEST_MODEL }}
+        run: |
+          if [ -z "$AI_LIVE_TEST_ENDPOINT" ] || [ -z "$AI_LIVE_TEST_MODEL" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping live AI smoke test: AI_LIVE_TEST_ENDPOINT or AI_LIVE_TEST_MODEL secret is not set."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v4
+        if: steps.check.outputs.configured == 'true'
       - uses: actions/setup-python@v5
+        if: steps.check.outputs.configured == 'true'
         with:
           python-version: "3.11"
-      - run: pip install -e ".[dev]"
+      - if: steps.check.outputs.configured == 'true'
+        run: pip install -e ".[dev]"
       - name: Run live provider structured-output smoke check
+        if: steps.check.outputs.configured == 'true'
         env:
           AI_LIVE_TEST_ENDPOINT: ${{ secrets.AI_LIVE_TEST_ENDPOINT }}
           AI_LIVE_TEST_MODEL: ${{ secrets.AI_LIVE_TEST_MODEL }}
