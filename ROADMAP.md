@@ -65,9 +65,9 @@ This roadmap tracks the evolution of `ChopraArhaan/dns-monitoring-dashboard` fro
 - [x] #37 Add 'Explain this alert' AI summaries and daily/weekly activity digests
 
 ## Phase 11 – Security hardening, auth & multi-tenancy
-- [ ] #38 Implement authentication (JWT + refresh, Argon2, optional OIDC/SSO, TOTP 2FA) and RBAC
-- [ ] #39 Harden API (rate limiting, CORS, security headers, CSRF) and add distributed multi-sensor mode
-- [ ] #40 Implement privacy controls (IP pseudonymization, retention per class, GDPR delete/export) and STRIDE threat model
+- [x] #38 Implement authentication (JWT + refresh, Argon2, optional OIDC/SSO, TOTP 2FA) and RBAC
+- [x] #39 Harden API (rate limiting, CORS, security headers, CSRF) and add distributed multi-sensor mode
+- [x] #40 Implement privacy controls (IP pseudonymization, retention per class, GDPR delete/export) and STRIDE threat model
 
 ## Phase 12 – Performance, extensibility, docs & release
 - [ ] #41 Run load/benchmark tests, optimize queries, and document TimescaleDB/ClickHouse scaling path
