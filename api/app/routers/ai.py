@@ -96,6 +96,20 @@ async def _get_or_create_config(db: AsyncSession) -> AiConfig:
     return cfg
 
 
+def _build_minimizer(cfg: AiConfig, settings: Settings) -> DataMinimizer:
+    key = settings.pseudonymize_secret.strip() or settings.notification_encryption_key.strip()
+    if (cfg.pseudonymize_ips or cfg.hash_internal_domains) and not key:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="pseudonymize_secret must be configured when AI pseudonymization is enabled",
+        )
+    return DataMinimizer(
+        pseudonymize_ips=cfg.pseudonymize_ips,
+        hash_internal_domains=cfg.hash_internal_domains,
+        secret_key=key,
+    )
+
+
 def _active_provider(cfg: AiConfig, request: Request) -> LLMProvider:
     override: LLMProvider | None = getattr(request.app.state, "ai_provider_override", None)
     if override is not None:
@@ -588,10 +602,7 @@ async def explain_alert(
             .scalars()
             .all()
         )
-    mm = DataMinimizer(
-        pseudonymize_ips=cfg.pseudonymize_ips,
-        hash_internal_domains=cfg.hash_internal_domains,
-    )
+    mm = _build_minimizer(cfg, request.app.state.settings)
     packet = build_alert_evidence_packet(
         alert, events, minimizer=mm, max_bytes=cfg.max_evidence_bytes
     )
@@ -620,10 +631,7 @@ async def explain_incident(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Incident not found")
 
     cfg = await _get_or_create_config(db)
-    mm = DataMinimizer(
-        pseudonymize_ips=cfg.pseudonymize_ips,
-        hash_internal_domains=cfg.hash_internal_domains,
-    )
+    mm = _build_minimizer(cfg, request.app.state.settings)
     packet = build_incident_evidence_packet(inc, minimizer=mm, max_bytes=cfg.max_evidence_bytes)
     return await _run_explain_flow(
         db=db,

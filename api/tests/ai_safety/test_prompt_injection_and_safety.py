@@ -205,7 +205,11 @@ def test_evidence_packet_never_includes_secrets_or_config() -> None:
         },
         mitre_technique="T1568.002",
     )
-    mm = DataMinimizer(pseudonymize_ips=True, hash_internal_domains=True)
+    mm = DataMinimizer(
+        pseudonymize_ips=True,
+        hash_internal_domains=True,
+        secret_key="safety-test-hmac-secret",  # noqa: S106
+    )
     pkt = build_alert_evidence_packet(alert, minimizer=mm)
     prompt = format_evidence_prompt(pkt)
 

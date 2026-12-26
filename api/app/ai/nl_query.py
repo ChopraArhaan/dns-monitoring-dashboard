@@ -458,10 +458,23 @@ async def execute_structured_query(session: AsyncSession, query: StructuredQuery
             "refusal_reason": q.refusal_reason or REFUSAL_MESSAGE,
         }
 
-    # Apply statement timeout on PostgreSQL (best-effort no-op on SQLite)
+    # Enforce read-only transaction & statement timeout on PostgreSQL (or query_only on SQLite)
     bind = session.get_bind()
+    is_sqlite = bind is not None and bind.dialect.name == "sqlite"
     if bind is not None and bind.dialect.name == "postgresql":
+        await session.execute(text("SET LOCAL TRANSACTION READ ONLY"))
         await session.execute(text("SET LOCAL statement_timeout = '5000'"))
+    elif is_sqlite:
+        await session.execute(text("PRAGMA query_only = ON"))
+
+    try:
+        return await _run_structured_query_inner(session, q)
+    finally:
+        if is_sqlite:
+            await session.execute(text("PRAGMA query_only = OFF"))
+
+
+async def _run_structured_query_inner(session: AsyncSession, q: StructuredQuery) -> dict[str, Any]:
 
     since = datetime.now(UTC) - timedelta(hours=q.time_range_hours)
 

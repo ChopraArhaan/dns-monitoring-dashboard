@@ -9,19 +9,24 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
+from app.core.hardening import SecurityHardeningMiddleware
 from app.db.session import AsyncSessionLocal, get_db
+from app.detection.leader import LeaderElector
 from app.detection.registry import DetectorRegistry
 from app.detection.worker import DetectionWorker
 from app.routers.ai import router as ai_router
 from app.routers.alerts import router as alerts_router
 from app.routers.analytics import router as analytics_router
+from app.routers.auth import router as auth_router
 from app.routers.detectors import router as detectors_router
 from app.routers.devices import router as devices_router
 from app.routers.events import router as events_router
 from app.routers.ingest import router as ingest_router
 from app.routers.investigation import router as investigation_router
 from app.routers.metrics import router as metrics_router
+from app.routers.privacy import router as privacy_router
 from app.routers.response import router as response_router
+from app.routers.sensors import router as sensors_router
 from app.routers.stream import router as stream_router
 from app.routers.threat_intel import router as threat_intel_router
 from app.routers.views import router as views_router
@@ -85,7 +90,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.ingestion_service = ingestion_service
     application.state.maintenance_scheduler = maintenance_scheduler
     application.state.enrichment_registry = EnrichmentRegistry(cfg)
+    application.state.leader_elector = LeaderElector(instance_id="api-primary")
 
+    application.add_middleware(
+        SecurityHardeningMiddleware,
+        max_request_bytes=cfg.api_max_request_bytes,
+        rate_limit_per_minute=cfg.api_rate_limit_per_minute,
+    )
     application.add_middleware(
         CORSMiddleware,
         allow_origins=cfg.cors_origins_list,
@@ -107,6 +118,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(investigation_router)
     application.include_router(response_router)
     application.include_router(ai_router)
+    application.include_router(auth_router)
+    application.include_router(sensors_router)
+    application.include_router(privacy_router)
 
     @application.get("/health", response_model=HealthResponse, tags=["system"])
     async def health(db: AsyncSession = Depends(get_db)) -> HealthResponse:

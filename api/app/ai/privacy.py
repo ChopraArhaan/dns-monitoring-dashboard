@@ -102,7 +102,12 @@ class DataMinimizer:
     ) -> None:
         self.pseudonymize_ips = pseudonymize_ips
         self.hash_internal_domains = hash_internal_domains
-        self._key = secret_key or "ephemeral-ai-minimizer"
+        if (pseudonymize_ips or hash_internal_domains) and not secret_key.strip():
+            raise ValueError(
+                "secret_key (pseudonymize_secret) must be set when IP pseudonymization "
+                "or internal-domain hashing is enabled"
+            )
+        self._key = secret_key.strip()
         self._ip_map: dict[str, str] = {}
         self.redacted_fields: list[str] = []
 
