@@ -2,6 +2,13 @@
 
 from app.models.ai import AiAuditLog, AiConfig, AiDigest, AiSummaryCache
 from app.models.alert import Alert
+from app.models.auth import (
+    AuditLogEntry,
+    AuthSession,
+    BootstrapState,
+    StreamTicket,
+    User,
+)
 from app.models.brands import ProtectedBrand
 from app.models.client import Client
 from app.models.device import Device
@@ -30,6 +37,9 @@ __all__ = [
     "AiDigest",
     "AiSummaryCache",
     "Alert",
+    "AuditLogEntry",
+    "AuthSession",
+    "BootstrapState",
     "AllowlistEntry",
     "AnalystNote",
     "BlockAction",
@@ -49,6 +59,8 @@ __all__ = [
     "ProtectedBrand",
     "ReputationRecord",
     "SavedView",
+    "StreamTicket",
     "ThreatFeed",
+    "User",
     "WatchlistIoc",
 ]

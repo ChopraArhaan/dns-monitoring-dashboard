@@ -15,6 +15,7 @@ from app.detection.worker import DetectionWorker
 from app.routers.ai import router as ai_router
 from app.routers.alerts import router as alerts_router
 from app.routers.analytics import router as analytics_router
+from app.routers.auth import router as auth_router
 from app.routers.detectors import router as detectors_router
 from app.routers.devices import router as devices_router
 from app.routers.events import router as events_router
@@ -107,6 +108,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(investigation_router)
     application.include_router(response_router)
     application.include_router(ai_router)
+    application.include_router(auth_router)
 
     @application.get("/health", response_model=HealthResponse, tags=["system"])
     async def health(db: AsyncSession = Depends(get_db)) -> HealthResponse:

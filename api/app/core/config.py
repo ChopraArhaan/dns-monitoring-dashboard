@@ -78,6 +78,23 @@ class Settings(BaseSettings):
     auto_block_enabled: bool = False
     auto_block_max_per_day: int = 10
 
+    # Authentication, RBAC & security hardening (Phase 11)
+    auth_jwt_secret: str = ""
+    auth_bootstrap_token: str = ""
+    auth_cookie_secure: bool = False
+    auth_enforce_mfa_roles: str = ""
+    auth_audit_retention_days: int = 365
+    oidc_enabled: bool = False
+    oidc_disable_local_login: bool = False
+    oidc_issuer: str = ""
+    oidc_client_id: str = ""
+    oidc_redirect_uris: str = ""
+    api_max_request_bytes: int = 2_000_000
+    api_rate_limit_per_minute: int = 240
+    sensor_enrollment_token: str = ""
+    sensor_clock_skew_max_s: int = 300
+    sensor_mtls_enabled: bool = False
+
     @model_validator(mode="after")
     def validate_admin_token_in_prod(self) -> "Settings":
         """Refuse to start in production/staging without an explicit ADMIN_TOKEN."""
