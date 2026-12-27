@@ -1,0 +1,2 @@
+# Reviewed supply-chain exceptions. Every entry MUST include reason and ISO expiry date.
+exceptions: []
