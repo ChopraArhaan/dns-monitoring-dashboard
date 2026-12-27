@@ -22,7 +22,7 @@ jobs:
       - name: Run blocking pip-audit on API
         working-directory: api
         run: |
-          pip install pip-audit
+          pip install --upgrade "setuptools>=84.1.0" pip-audit
           pip install -e "."
           pip-audit --desc --skip-editable
       - uses: actions/setup-node@v4
