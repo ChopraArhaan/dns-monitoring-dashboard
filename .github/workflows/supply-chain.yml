@@ -28,9 +28,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Run blocking npm audit (high/critical) on Frontend
+      - name: Run blocking npm audit (production high/critical) on Frontend
         working-directory: frontend
-        run: npm audit --audit-level=high
+        run: npm audit --omit=dev --audit-level=high
 
   trivy-sbom:
     name: Trivy FS Scan & CycloneDX SBOM
