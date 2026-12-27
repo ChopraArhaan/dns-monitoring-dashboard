@@ -19,33 +19,35 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Run pip-audit on API
+      - name: Run blocking pip-audit on API
         working-directory: api
         run: |
-          pip install pip-audit
+          pip install --upgrade "setuptools>=84.1.0" pip-audit
           pip install -e "."
-          pip-audit --desc --skip-editable || true
+          pip-audit --desc --skip-editable
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Run npm audit on Frontend
+      - name: Run blocking npm audit (production high/critical) on Frontend
         working-directory: frontend
-        run: npm audit --audit-level=high || true
+        run: npm audit --omit=dev --audit-level=high
 
   trivy-sbom:
     name: Trivy FS Scan & CycloneDX SBOM
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Run Trivy filesystem vulnerability scan
+      - name: Run blocking Trivy filesystem vulnerability scan (fixable CRITICAL/HIGH)
         uses: aquasecurity/trivy-action@master
         with:
           scan-type: fs
           scan-ref: .
           format: table
           severity: CRITICAL,HIGH
-          exit-code: "0"
+          ignore-unfixed: true
+          exit-code: "1"
       - name: Generate CycloneDX SBOM
+        if: always()
         uses: aquasecurity/trivy-action@master
         with:
           scan-type: fs
@@ -53,6 +55,7 @@ jobs:
           format: cyclonedx
           output: sbom-cyclonedx.json
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: sbom-cyclonedx
           path: sbom-cyclonedx.json

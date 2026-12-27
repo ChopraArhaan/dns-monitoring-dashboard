@@ -30,6 +30,8 @@ jobs:
         run: mypy app tests
       - name: Pytest with coverage
         run: pytest --cov=app --cov-report=term-missing --cov-fail-under=80
+      - name: Auth security core coverage gate (>=90%)
+        run: pytest tests/test_phase11_route_inventory.py tests/test_phase11_auth_rbac.py tests/test_phase11_auth_properties.py --cov=app.auth --cov-fail-under=90
 
   api-postgres:
     name: API (PostgreSQL Integration)

@@ -24,6 +24,9 @@ def test_settings_env_override(monkeypatch: pytest.MonkeyPatch) -> None:
     """Environment variables override defaults cleanly."""
     monkeypatch.setenv("API_ENV", "production")
     monkeypatch.setenv("ADMIN_TOKEN", "prod-test-token")
+    monkeypatch.setenv("AUTH_JWT_SECRET", "prod-jwt-secret-at-least-32-bytes-long")
+    monkeypatch.setenv("NOTIFICATION_ENCRYPTION_KEY", "prod-enc-key-16b")
+    monkeypatch.setenv("PSEUDONYMIZE_SECRET", "prod-pseudo-16bb")
     monkeypatch.setenv("API_LOG_LEVEL", "WARNING")
     monkeypatch.setenv("API_CORS_ORIGINS", "https://dns.example.com, https://admin.example.com")
 

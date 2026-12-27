@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import time
 from collections import defaultdict, deque
 from collections.abc import Awaitable, Callable
@@ -9,6 +10,39 @@ from collections.abc import Awaitable, Callable
 from fastapi import Request, Response
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
+
+
+def get_real_client_ip(request: Request, trusted_proxies: list[str] | None = None) -> str:
+    """Return real client IP, honoring X-Forwarded-For ONLY when peer is a trusted proxy."""
+    peer_ip = request.client.host if request.client else "unknown"
+    if not trusted_proxies or peer_ip == "unknown":
+        return peer_ip
+    try:
+        peer_addr = ipaddress.ip_address(peer_ip)
+    except ValueError:
+        return peer_ip
+    is_trusted = False
+    for raw in trusted_proxies:
+        try:
+            net = ipaddress.ip_network(raw.strip(), strict=False)
+            if peer_addr in net:
+                is_trusted = True
+                break
+        except ValueError:
+            continue
+    if not is_trusted:
+        return peer_ip
+    xff = request.headers.get("x-forwarded-for", "")
+    if not xff:
+        return peer_ip
+    # Left-most valid IP supplied by the trusted proxy chain
+    candidate = xff.split(",")[0].strip()
+    try:
+        ipaddress.ip_address(candidate)
+        return candidate
+    except ValueError:
+        return peer_ip
+
 
 SECURITY_HEADERS: dict[str, str] = {
     "Content-Security-Policy": (
@@ -76,7 +110,9 @@ class SecurityHardeningMiddleware(BaseHTTPMiddleware):
 
         # 2. Per-client rate limiting (skip health/metrics probes)
         if request.url.path not in ("/health", "/version", "/metrics"):
-            client_key = request.client.host if request.client else "unknown"
+            settings = getattr(request.app.state, "settings", None)
+            proxies = getattr(settings, "trusted_proxies_list", []) if settings else []
+            client_key = get_real_client_ip(request, proxies)
             allowed, retry_after = self.limiter.allow(client_key)
             if not allowed:
                 return JSONResponse(

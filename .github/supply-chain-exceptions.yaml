@@ -1,0 +1,20 @@
+# Reviewed supply-chain exceptions. Every entry MUST include reason and ISO expiry date.
+exceptions:
+  - id: GHSA-5gmw-xhrv-c9v3
+    package: tinypool (devDependency via vitest)
+    severity: critical
+    scope: dev-only (not shipped in production bundle)
+    reason: Fix requires breaking upgrade to vitest@5; tracked for Phase 12 tooling upgrade.
+    expires_on: "2027-02-01"
+  - id: GHSA-85c8-ppgw-ccpr
+    package: tinypool (devDependency via vitest)
+    severity: critical
+    scope: dev-only (not shipped in production bundle)
+    reason: Fix requires breaking upgrade to vitest@5; tracked for Phase 12 tooling upgrade.
+    expires_on: "2027-02-01"
+  - id: GHSA-wp8c-jm64-5g84
+    package: parse5 (devDependency via jsdom/vitest)
+    severity: high
+    scope: dev-only (not shipped in production bundle)
+    reason: Fix requires breaking upgrade to jsdom/vitest@5; tracked for Phase 12 tooling upgrade.
+    expires_on: "2027-02-01"

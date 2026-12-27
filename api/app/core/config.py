@@ -91,9 +91,32 @@ class Settings(BaseSettings):
     oidc_redirect_uris: str = ""
     api_max_request_bytes: int = 2_000_000
     api_rate_limit_per_minute: int = 240
+    trusted_proxies: str = ""
     sensor_enrollment_token: str = ""
     sensor_clock_skew_max_s: int = 300
     sensor_mtls_enabled: bool = False
+
+    @model_validator(mode="after")
+    def validate_prod_secrets_strength(self) -> "Settings":
+        """Refuse to start in non-dev mode if core secrets are missing or too short."""
+        if self.api_env.lower() in {"production", "prod", "staging"}:
+            checks = [
+                ("auth_jwt_secret", self.auth_jwt_secret.strip(), 32),
+                ("notification_encryption_key", self.notification_encryption_key.strip(), 16),
+                ("pseudonymize_secret", self.pseudonymize_secret.strip(), 16),
+            ]
+            for name, val, min_len in checks:
+                if len(val) < min_len:
+                    raise ValueError(
+                        f"{name} must be at least {min_len} characters when "
+                        "api_env is production or staging"
+                    )
+        return self
+
+    @property
+    def trusted_proxies_list(self) -> list[str]:
+        """Parse comma-separated trusted proxy CIDRs/IPs."""
+        return [p.strip() for p in self.trusted_proxies.split(",") if p.strip()]
 
     @model_validator(mode="after")
     def validate_admin_token_in_prod(self) -> "Settings":
