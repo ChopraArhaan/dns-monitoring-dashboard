@@ -9,9 +9,6 @@ jobs:
   smoke:
     name: Live Provider Smoke Check
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: api
     steps:
       - name: Check live-provider secrets
         id: check
@@ -32,9 +29,11 @@ jobs:
         with:
           python-version: "3.11"
       - if: steps.check.outputs.configured == 'true'
+        working-directory: api
         run: pip install -e ".[dev]"
       - name: Run live provider structured-output smoke check
         if: steps.check.outputs.configured == 'true'
+        working-directory: api
         env:
           AI_LIVE_TEST_ENDPOINT: ${{ secrets.AI_LIVE_TEST_ENDPOINT }}
           AI_LIVE_TEST_MODEL: ${{ secrets.AI_LIVE_TEST_MODEL }}
