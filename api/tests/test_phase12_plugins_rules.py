@@ -58,9 +58,7 @@ def test_example_plugins_and_exception_isolation() -> None:
 
     # Incompatible SDK API version rejected
     class OldPlugin(DetectorPlugin):
-        meta = PluginMeta(
-            name="old", version="0.1", kind="detector", sdk_api_version="0.9"
-        )
+        meta = PluginMeta(name="old", version="0.1", kind="detector", sdk_api_version="0.9")
 
         def evaluate(self, event: dict[str, Any]) -> dict[str, Any] | None:
             return None
@@ -99,11 +97,7 @@ def test_hostile_yaml_rules_rejected() -> None:
         id="safe_regex",
         title="Safe regex check",
         severity=40,
-        match=[
-            RuleCondition(
-                field="qname_norm", operator="regex", value="^c2-[0-9]+\\.invalid$"
-            )
-        ],
+        match=[RuleCondition(field="qname_norm", operator="regex", value="^c2-[0-9]+\\.invalid$")],
     )
     assert evaluate_yaml_rule(safe_rule, {"qname_norm": "c2-42.invalid"}) is True
     assert evaluate_yaml_rule(safe_rule, {"qname_norm": "ok.example"}) is False

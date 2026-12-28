@@ -74,9 +74,7 @@ class RuleCondition(BaseModel):
             if len(s) > 120:
                 raise ValueError("Regex pattern exceeds 120 character safety limit")
             if REDOS_PATTERN_RE.search(s):
-                raise ValueError(
-                    "Potentially unsafe nested quantifier in regex (ReDoS risk)"
-                )
+                raise ValueError("Potentially unsafe nested quantifier in regex (ReDoS risk)")
             re.compile(s)
         return v
 
@@ -172,9 +170,7 @@ def lint_and_test_rule_dir(directory: Path) -> dict[str, Any]:
             if got == tc.expect_match:
                 passed += 1
             else:
-                failed.append(
-                    f"{rule.id}:{tc.name} expected={tc.expect_match} got={got}"
-                )
+                failed.append(f"{rule.id}:{tc.name} expected={tc.expect_match} got={got}")
     return {
         "rules": len(seen_ids),
         "tests_passed": passed,
