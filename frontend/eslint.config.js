@@ -12,6 +12,8 @@ export default tseslint.config(
     },
     rules: {
       ...reactHooks.configs.recommended.rules,
+      // React Compiler rule — repo uses React 18 standard useEffect fetch loaders
+      "react-hooks/set-state-in-effect": "off",
     },
   },
 );
