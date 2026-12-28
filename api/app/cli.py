@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import secrets
 import sys
 from pathlib import Path
@@ -19,11 +20,31 @@ def _generate_secrets() -> dict[str, str]:
     }
 
 
+def _write_env_file(path: Path, values: dict[str, str]) -> None:
+    """Write generated secrets to a file with owner-only permissions (no stdout logging)."""
+    lines = [f"{k}={v}" for k, v in values.items()]
+    content = "\n".join(lines) + "\n"
+    fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(content)
+    except Exception:
+        raise
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="dnsdash", description="DNS Monitoring Dashboard CLI")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    sub.add_parser("init-secrets", help="Print fresh cryptographically strong .env secrets")
+    p_init = sub.add_parser(
+        "init-secrets",
+        help="Write fresh cryptographically strong .env secrets to a 0600 file (never logs values)",
+    )
+    p_init.add_argument(
+        "--output",
+        default=".env.secrets",
+        help="Destination file path (created with mode 0600)",
+    )
 
     p_rules = sub.add_parser("rules", help="Validate and test declarative YAML detection rules")
     r_sub = p_rules.add_subparsers(dest="rules_cmd", required=True)
@@ -39,8 +60,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "init-secrets":
-        for k, v in _generate_secrets().items():
-            print(f"{k}={v}")
+        values = _generate_secrets()
+        dest = Path(args.output)
+        _write_env_file(dest, values)
+        print(f"Wrote {len(values)} generated secret keys to {dest} (mode 0600).")
         return 0
 
     if args.command == "rules":

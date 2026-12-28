@@ -18,15 +18,23 @@ from app.main import create_app
 
 
 def test_dnsdash_cli_init_secrets_and_missing_rules_dir(
+    tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """`dnsdash init-secrets` prints required secrets; missing rules dir returns exit code 2."""
-    rc = cli_main(["init-secrets"])
+    """`dnsdash init-secrets` writes 0600 file without printing secret values to stdout."""
+    out_file = tmp_path / ".env.secrets"
+    rc = cli_main(["init-secrets", "--output", str(out_file)])
     assert rc == 0
-    out = capsys.readouterr().out
-    assert "AUTH_JWT_SECRET=" in out
-    assert "NOTIFICATION_ENCRYPTION_KEY=" in out
-    assert "PSEUDONYMIZE_SECRET=" in out
+    stdout = capsys.readouterr().out
+    assert "Wrote 5 generated secret keys" in stdout
+    content = out_file.read_text(encoding="utf-8")
+    assert "AUTH_JWT_SECRET=" in content
+    assert "NOTIFICATION_ENCRYPTION_KEY=" in content
+    assert "PSEUDONYMIZE_SECRET=" in content
+    # Secret values must NEVER appear in stdout logs
+    for line in content.splitlines():
+        _, val = line.split("=", 1)
+        assert val not in stdout
     assert cli_main(["rules", "test", "nonexistent_dir_xyz"]) == 2
 
 
