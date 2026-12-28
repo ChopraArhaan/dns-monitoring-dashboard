@@ -1,0 +1,23 @@
+id: suspicious_tld_top
+title: Query to frequently abused .top TLD
+severity: 42
+mitre_technique: T1583.001
+provenance: dns-monitor community
+false_positive_notes: Common legitimate domains in some regions
+tags:
+- community
+- dns
+window_seconds: 300
+match:
+- field: qname_norm
+  operator: endswith
+  value: .top
+tests:
+- name: positive
+  event:
+    qname_norm: drop.top
+  expect_match: true
+- name: negative
+  event:
+    qname_norm: example.org
+  expect_match: false

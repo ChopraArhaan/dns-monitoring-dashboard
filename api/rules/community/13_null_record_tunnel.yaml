@@ -1,0 +1,23 @@
+id: null_record_tunnel
+title: DNS NULL record query (iodine tunneling)
+severity: 85
+mitre_technique: T1071.004
+provenance: dns-monitor community
+false_positive_notes: Almost never seen in benign traffic
+tags:
+- community
+- dns
+window_seconds: 300
+match:
+- field: qtype
+  operator: eq
+  value: 'NULL'
+tests:
+- name: positive
+  event:
+    qtype: 'NULL'
+  expect_match: true
+- name: negative
+  event:
+    qtype: AAAA
+  expect_match: false
