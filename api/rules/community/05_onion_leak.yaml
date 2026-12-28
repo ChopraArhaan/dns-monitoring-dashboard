@@ -1,0 +1,23 @@
+id: onion_leak
+title: Tor .onion domain queried over public DNS
+severity: 65
+mitre_technique: T1090.003
+provenance: RFC 7686
+false_positive_notes: Browser privacy extensions misrouted
+tags:
+- community
+- dns
+window_seconds: 300
+match:
+- field: qname_norm
+  operator: endswith
+  value: .onion
+tests:
+- name: positive
+  event:
+    qname_norm: abc.onion
+  expect_match: true
+- name: negative
+  event:
+    qname_norm: example.com
+  expect_match: false

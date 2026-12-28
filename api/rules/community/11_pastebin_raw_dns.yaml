@@ -1,0 +1,23 @@
+id: pastebin_lookup
+title: Lookup of pastebin staging service
+severity: 40
+mitre_technique: T1105
+provenance: dns-monitor community
+false_positive_notes: Normal developer/sharing usage
+tags:
+- community
+- dns
+window_seconds: 300
+match:
+- field: qname_norm
+  operator: contains
+  value: pastebin.com
+tests:
+- name: positive
+  event:
+    qname_norm: pastebin.com
+  expect_match: true
+- name: negative
+  event:
+    qname_norm: docs.python.org
+  expect_match: false

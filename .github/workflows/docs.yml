@@ -1,0 +1,21 @@
+name: Docs Build Check
+
+on:
+  push:
+    branches: [main]
+    paths: ["docs/**", "mkdocs.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["docs/**", "mkdocs.yml"]
+
+jobs:
+  mkdocs:
+    name: MkDocs Material Strict Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install mkdocs-material
+      - run: mkdocs build --strict

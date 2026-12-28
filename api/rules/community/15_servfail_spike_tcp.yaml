@@ -1,0 +1,28 @@
+id: servfail_tcp
+title: TCP DNS query returning SERVFAIL
+severity: 40
+mitre_technique: T1498
+provenance: dns-monitor community
+false_positive_notes: Temporary DNSSEC validation failures
+tags:
+- community
+- dns
+window_seconds: 300
+match:
+- field: protocol
+  operator: eq
+  value: TCP
+- field: rcode
+  operator: eq
+  value: SERVFAIL
+tests:
+- name: positive
+  event:
+    protocol: TCP
+    rcode: SERVFAIL
+  expect_match: true
+- name: negative
+  event:
+    protocol: UDP
+    rcode: NOERROR
+  expect_match: false

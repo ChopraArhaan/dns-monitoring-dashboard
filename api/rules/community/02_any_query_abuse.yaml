@@ -1,0 +1,23 @@
+id: any_query_abuse
+title: DNS ANY query (amplification/recon indicator)
+severity: 55
+mitre_technique: T1590.002
+provenance: dns-monitor community
+false_positive_notes: Legacy troubleshooting tools occasionally send ANY
+tags:
+- community
+- dns
+window_seconds: 300
+match:
+- field: qtype
+  operator: eq
+  value: ANY
+tests:
+- name: positive
+  event:
+    qtype: ANY
+  expect_match: true
+- name: negative
+  event:
+    qtype: A
+  expect_match: false
