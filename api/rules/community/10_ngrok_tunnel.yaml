@@ -1,0 +1,23 @@
+id: ngrok_tunnel
+title: Lookup of ngrok tunneling service
+severity: 52
+mitre_technique: T1572
+provenance: dns-monitor community
+false_positive_notes: Developers testing local webhooks
+tags:
+- community
+- dns
+window_seconds: 300
+match:
+- field: qname_norm
+  operator: endswith
+  value: .ngrok.io
+tests:
+- name: positive
+  event:
+    qname_norm: demo.ngrok.io
+  expect_match: true
+- name: negative
+  event:
+    qname_norm: github.com
+  expect_match: false

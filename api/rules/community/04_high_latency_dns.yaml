@@ -1,0 +1,23 @@
+id: high_latency_dns
+title: Extreme DNS resolution latency
+severity: 35
+mitre_technique: T1498
+provenance: dns-monitor community
+false_positive_notes: ISP congestion or upstream resolver timeout
+tags:
+- community
+- dns
+window_seconds: 300
+match:
+- field: latency_ms
+  operator: gt
+  value: 1000
+tests:
+- name: positive
+  event:
+    latency_ms: 1500
+  expect_match: true
+- name: negative
+  event:
+    latency_ms: 18
+  expect_match: false
