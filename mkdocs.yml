@@ -1,0 +1,32 @@
+site_name: DNS Monitoring & Threat Detection Dashboard
+site_description: Explainable DNS threat-detection platform with RBAC, multi-sensor ingest, and safe AI assistance.
+theme:
+  name: material
+  palette:
+    - scheme: slate
+      primary: indigo
+      accent: cyan
+nav:
+  - Home: index.md
+  - Architecture & Basics:
+      - Audit & Architecture: 00-audit.md
+      - DNS Basics: dns-basics.md
+      - Networking Basics: networking-basics.md
+      - Sensor Capabilities: sensor-capabilities.md
+  - Detection & AI:
+      - Detection v1: detection-v1.md
+      - Detection v2: detection-v2.md
+      - AI Evaluation: ai-evaluation.md
+      - AI Privacy & Threat Model: ai-privacy-and-threat-model.md
+  - Security & Operations:
+      - Threat Model (STRIDE): threat-model.md
+      - Deployment Hardening: deployment-hardening.md
+      - Response Safety: response-safety.md
+      - Threat Intel Privacy: threat-intel-privacy.md
+      - Known Limitations: known-limitations.md
+      - Scaling Guide: scaling-guide.md
+  - Acceptance Reports:
+      - Phase 8: phase8-acceptance.md
+      - Phase 9: phase9-acceptance.md
+      - Phase 10: phase10-acceptance.md
+      - Phase 11: phase11-acceptance.md
