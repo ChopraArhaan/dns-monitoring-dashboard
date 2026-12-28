@@ -1,0 +1,31 @@
+{
+  "timestamp_utc": "2026-12-28T05:53:12.383134+00:00",
+  "environment": {
+    "python": "3.11.0",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel"
+  },
+  "benchmarks": {
+    "bloom_filter": {
+      "ops": 50000,
+      "seconds": 0.3184,
+      "ops_per_sec": 157012.1
+    },
+    "correlation": {
+      "alerts": 400,
+      "incidents": 1,
+      "seconds": 0.1351,
+      "alerts_per_sec": 2961.7
+    },
+    "nl_grammar": {
+      "queries": 5000,
+      "seconds": 0.0633,
+      "queries_per_sec": 79049.8
+    },
+    "grounding_verifier": {
+      "summaries": 5000,
+      "seconds": 0.0813,
+      "summaries_per_sec": 61468.4
+    }
+  }
+}
