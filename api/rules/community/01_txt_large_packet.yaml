@@ -1,0 +1,28 @@
+id: txt_large_packet
+title: Oversized TXT DNS response (tunneling indicator)
+severity: 72
+mitre_technique: T1071.004
+provenance: dns-monitor community
+false_positive_notes: SPF/DKIM TXT records can exceed 300 bytes
+tags:
+- community
+- dns
+window_seconds: 300
+match:
+- field: qtype
+  operator: eq
+  value: TXT
+- field: packet_size
+  operator: gt
+  value: 300
+tests:
+- name: positive
+  event:
+    qtype: TXT
+    packet_size: 450
+  expect_match: true
+- name: negative
+  event:
+    qtype: A
+    packet_size: 64
+  expect_match: false

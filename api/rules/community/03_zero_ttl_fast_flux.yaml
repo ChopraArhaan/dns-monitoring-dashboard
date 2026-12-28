@@ -1,0 +1,28 @@
+id: zero_ttl_fast_flux
+title: Very low TTL response (fast-flux indicator)
+severity: 58
+mitre_technique: T1568.001
+provenance: dns-monitor community
+false_positive_notes: CDN health checks often use short TTLs
+tags:
+- community
+- dns
+window_seconds: 300
+match:
+- field: ttl_min
+  operator: lte
+  value: 5
+- field: rcode
+  operator: eq
+  value: NOERROR
+tests:
+- name: positive
+  event:
+    ttl_min: 2
+    rcode: NOERROR
+  expect_match: true
+- name: negative
+  event:
+    ttl_min: 300
+    rcode: NOERROR
+  expect_match: false

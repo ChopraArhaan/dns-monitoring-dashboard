@@ -1,0 +1,23 @@
+id: duckdns_lookup
+title: Dynamic DNS lookup (duckdns.org)
+severity: 44
+mitre_technique: T1568
+provenance: dns-monitor community
+false_positive_notes: Home lab self-hosters
+tags:
+- community
+- dns
+window_seconds: 300
+match:
+- field: qname_norm
+  operator: endswith
+  value: .duckdns.org
+tests:
+- name: positive
+  event:
+    qname_norm: box.duckdns.org
+  expect_match: true
+- name: negative
+  event:
+    qname_norm: example.com
+  expect_match: false

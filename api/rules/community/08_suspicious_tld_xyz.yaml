@@ -1,0 +1,23 @@
+id: suspicious_tld_xyz
+title: Query to frequently abused .xyz TLD
+severity: 35
+mitre_technique: T1583.001
+provenance: dns-monitor community
+false_positive_notes: Many legitimate tech startups use .xyz
+tags:
+- community
+- dns
+window_seconds: 300
+match:
+- field: qname_norm
+  operator: endswith
+  value: .xyz
+tests:
+- name: positive
+  event:
+    qname_norm: c2.xyz
+  expect_match: true
+- name: negative
+  event:
+    qname_norm: example.net
+  expect_match: false
