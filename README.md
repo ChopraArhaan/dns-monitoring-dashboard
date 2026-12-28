@@ -1,97 +1,46 @@
-# dns-monitoring-dashboard
+# DNS Monitoring & Threat Detection Dashboard
 
-[![CI](https://github.com/ChopraArhaan/dns-monitoring-dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/ChopraArhaan/dns-monitoring-dashboard/actions/workflows/ci.yml)
+An open-source, explainable DNS monitoring, threat-detection, and investigation platform with
+role-based access control, multi-sensor ingest, safe AI-assisted analysis, and declarative YAML rules.
 
-An open-source, **explainable DNS threat-detection platform** built with Scapy, FastAPI, PostgreSQL, and React.
+> **Split Licensing:** `api/`, `frontend/`, and `docs/` are licensed under **Apache-2.0**.
+> `sensor/` is licensed under **GPL-2.0-only** because it uses Scapy (`GPL-2.0-only`).
+> See `LICENSE.md` (PR #75).
 
-Unlike basic DNS blockers or log viewers, `dns-monitoring-dashboard` is designed to detect **DNS tunneling, DGA domains, fast-flux, cache-poisoning heuristics, DNS rebinding, and C2 beaconing**—and show the exact features, reasons, and score behind every alert.
+## Feature Status (Honest Overview)
+| Feature | Status | Notes |
+|---------|--------|-------|
+| DNS capture sensor (Scapy UDP/TCP 53 + PCAP replay) | **Implemented** | `sensor/` (`GPL-2.0-only`) |
+| Async batched ingestion, retention & hourly/minute rollups | **Implemented** | PostgreSQL 16 + Alembic migrations `0001`–`0013` |
+| Statistical & advanced detectors (NXDOMAIN, tunneling, ML DGA, fast-flux, typosquat/IDN, beaconing) | **Implemented** | Explainable finding schema + synthetic evals |
+| Threat intel (RDAP/feeds/watchlist/hunting/STIX-TAXII) & reputation score | **Implemented** | SSRF-guarded outbound HTTP |
+| Investigation graph, passive DNS, time-travel & attack-chain correlator | **Implemented** | Pinned MITRE ATT&CK v16.1 |
+| Response: notifications, blocklist exports (6 formats), honeytokens, SIEM/CEF & reports | **Implemented** | `NEVER_BLOCK_DOMAINS` + approval lifecycle |
+| Safe AI Analyst (NL-to-DSL translator, grounded summaries, digests, 68-test safety suite) | **Implemented** | Off by default; live Ollama eval **not measured** |
+| Auth (Argon2id, JWT/refresh reuse detection, TOTP 2FA, OIDC/PKCE, RBAC, hash-chained audit) | **Implemented** | `>=96%` coverage on `app.auth`; 111-route inventory |
+| Multi-sensor registry (hashed keys, spoof/replay/skew guards) & worker leader election | **Implemented** | Postgres advisory lock + fencing token |
+| Plugin SDK + 15 community YAML detection rules | **Experimental** | PR #73; Python plugins are trusted (not sandboxed) |
+| TimescaleDB compression profile | **Experimental** | Compose profile provided; untested in CI |
+| ClickHouse backend / hard multi-tenancy (RLS) | **Planned** | Design-only (see `docs/scaling-guide.md` & ADR 0003) |
 
----
-
-## Architecture
-
-```mermaid
-flowchart LR
-    S["sensor/ (Scapy, CAP_NET_RAW only)<br/>Live / PCAP / Traffic Simulator"] -->|Batched Events| I["Ingestion Pipeline"]
-    I --> DB[("PostgreSQL<br/>(dns_events, clients, alerts)")]
-    DB --> API["api/ (FastAPI, non-root)"]
-    API -->|REST / WS| FE["frontend/ (React + TypeScript)"]
-```
-
-- **`sensor/`** — Isolated packet capture & traffic simulation process running with `CAP_NET_RAW` only (never runs the web API as `root`).
-- **`api/`** — Unprivileged FastAPI service, SQLAlchemy 2.x async models, Alembic migrations, and detection engine.
-- **`frontend/`** — Vite + React + TypeScript dashboard.
-- **`docs/`** — Architecture, audit, and networking/DNS reference guides.
-- **`deploy/`** — Deployment references and port/environment documentation.
-
----
-
-## Roadmap
-
-We are building the platform incrementally across 12 phases—from core capture and real-time UX to behavioral baselining, threat-intel enrichment, attack-chain correlation, and a Plugin SDK.
-
-See **[ROADMAP.md](ROADMAP.md)** for the full 12-phase plan and linked GitHub issues.
-
----
-
-## Quickstart (Docker Compose)
-
-1. Copy the environment template:
-   ```bash
-   cp .env.example .env
-   ```
-2. Start the full stack (`postgres`, `api`, `sensor`, `frontend`):
-   ```bash
-   docker compose up --build
-   ```
-3. Open the dashboard at **http://localhost:3000** (API docs at **http://localhost:8000/docs**).
-
-For hot-reload development:
+## Quickstart
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+cp .env.example .env
+# Generate strong secrets:
+python -m app.cli init-secrets
+docker compose up -d --build
 ```
+See `docs/deployment-hardening.md` for first-run admin bootstrap, TLS, and multi-sensor enrollment,
+and `docs/known-limitations.md` for honest caveats.
 
----
+## Measured CPU Microbenchmarks
+Reproducible local suite (`bench/run_benchmarks.py`, Python 3.11.0, Windows 10, Intel64):
+- Rotating Bloom Filter: **157,012.1 ops/s**
+- Alert Correlator: **2,961.7 alerts/s**
+- NL Grammar Fallback: **79,049.8 q/s**
+- AI Grounding Verifier: **61,468.4 checks/s**
 
-## Local Development Setup
+PostgreSQL 10M/100M-row `EXPLAIN` and k6 load tests are **not measured** locally.
 
-### API (`api/`)
-```bash
-cd api
-python -m venv .venv && source .venv/bin/activate  # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"
-pytest
-```
-
-### Sensor (`sensor/`)
-```bash
-cd sensor
-python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
-pytest
-```
-
-### Frontend (`frontend/`)
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
----
-
-## Screenshots
-
-> _Placeholder — UI screenshots and demo GIFs will be added as dashboard views land in Phase 3+._
-
----
-
-## Authorized Use & Privacy Notice
-
-`dns-monitoring-dashboard` is intended **solely for monitoring networks that you own or are explicitly authorized to monitor**. DNS logs contain sensitive browsing metadata; configurable client-IP pseudonymization/hashing and retention controls are built into the roadmap. See [SECURITY.md](SECURITY.md) for details.
-
----
-
-## Contributing
-
-Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) before opening a pull request.
+## Security
+See [SECURITY.md](SECURITY.md) for supported versions, reporting channel, and response timeline.

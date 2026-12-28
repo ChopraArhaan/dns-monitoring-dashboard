@@ -5,7 +5,7 @@
 - **Async Worker Isolation:** Detectors run in `DetectionWorker` (a background `asyncio` task consuming from a bounded queue), never inside HTTP ingestion request handlers.
 - **Single-Instance Deployment Constraint:** Because `DetectionWorker` keeps per-client/per-domain sliding-window state in process memory, it **must currently run as a single instance** to avoid duplicate alerts and split windows. Leader election / sharding is tracked for Phase 11.
 - **Bounded State:** `BoundedDetectionState` uses an LRU `OrderedDict` (`max_state_keys=10000`) and TTL pruning (`state_ttl_seconds=3600`) to keep per-client/per-domain memory bounded.
-- **Configuration & Allowlist:** Thresholds live in [`api/detection_rules.yaml`](../api/detection_rules.yaml) and are hot-reloadable via `POST /api/v1/detectors/reload`. Domains, client IPs, and CIDRs can be allowlisted in YAML or via `/api/v1/allowlist` (and one-click on false-positive triage).
+- **Configuration & Allowlist:** Thresholds live in `api/detection_rules.yaml` and are hot-reloadable via `POST /api/v1/detectors/reload`. Domains, client IPs, and CIDRs can be allowlisted in YAML or via `/api/v1/allowlist` (and one-click on false-positive triage).
 - **Deduplication & Cooldown:** Findings with the same `dedup_key` within `cooldown_seconds` (`300s` default) update `occurrence_count`, `last_seen`, and `evidence_event_ids` on the active alert instead of creating duplicates.
 
 ## Detectors & False-Positive Notes
