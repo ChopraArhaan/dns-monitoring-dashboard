@@ -1,0 +1,15 @@
+# Demo mode Compose override (synthetic data, isolated DB volume, non-production only).
+# Usage: docker compose -f docker-compose.yml -f deploy/docker-compose.demo.yml up -d
+services:
+  api:
+    environment:
+      API_ENV: development
+      DEMO_MODE: "true"
+      DATABASE_URL: postgresql+asyncpg://dns_user:demo_only_not_prod@postgres:5432/dns_monitor_demo
+  postgres:
+    environment:
+      POSTGRES_DB: dns_monitor_demo
+    volumes:
+      - pgdata_demo:/var/lib/postgresql/data
+volumes:
+  pgdata_demo:

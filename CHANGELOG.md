@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (Phase 12 — Release Preparation, `v1.0.0-rc.1` candidate; NO tag published)
+- **PR 1 (`#72`) Benchmarks & Scaling (`#41`):** Reproducible CPU benchmark suite (`bench/run_benchmarks.py`, `bench/results.json`, `docs/benchmarks-v1.md`), scheduled CI benchmark workflow, `docs/known-limitations.md`, `docs/scaling-guide.md` (TimescaleDB compose profile, ClickHouse design-only), `docs/runbooks/backup-restore-upgrade.md`, and `docs/third-party-attribution.md` (no `LICENSE` file yet — awaiting maintainer choice).
+- **PR 2 (`#73`) Plugin SDK & YAML Rules (`#42`):** ADR 0004 (trusted, non-sandboxed Python plugins), versioned Plugin SDK with exception isolation and circuit breaker, 2 example plugins (`examples/plugins/`), declarative YAML rule engine (no code exec, ReDoS guard), and 15 shipped community YAML rules with 30 passing inline tests.
+- **PR 3 Docs, Demo & Release Engineering (`#43`):** `mkdocs.yml` + `docs/index.md`, demo-mode safety guard & `init-secrets` helper (`api/app/core/demo.py`), `deploy/docker-compose.demo.yml`, multi-arch dry-run release workflow (`.github/workflows/release.yml`), `.github/CODEOWNERS`, and `RELEASING.md`.
+
 ### Added (Phase 11 & Phase 10 Evidence Closure)
 - **PR 1 (`#65`) Phase 10 closure:** `docs/phase10-acceptance.md`, fail-fast HMAC secret in `DataMinimizer`, `deploy/postgres/init-readonly-role.sql`, DB-level read-only NL execution, `nl_query.py` coverage raised to **96%**, and live Ollama eval marked honestly as **not measured**.
 - **PR 2 (`#66`) Auth, RBAC & audit (`#38`):** Migration `0012_auth_rbac_audit`, Argon2id password hashing + offline breached-password list, JWT access tokens (PyJWT, pinned `HS256`), rotating refresh tokens with **family-wide reuse revocation**, httpOnly cookies + double-submit CSRF, one-time admin bootstrap, TOTP 2FA + single-use recovery codes, OIDC/PKCE `S256` helpers (pinned `RS256`), single-use SSE tickets, RBAC permission matrix + route inventory test, append-only SHA-256 hash-chained audit log, and `AuthPanel.tsx`.
