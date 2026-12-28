@@ -70,6 +70,6 @@ This roadmap tracks the evolution of `ChopraArhaan/dns-monitoring-dashboard` fro
 - [x] #40 Implement privacy controls (IP pseudonymization, retention per class, GDPR delete/export) and STRIDE threat model
 
 ## Phase 12 – Performance, extensibility, docs & release
-- [ ] #41 Run load/benchmark tests, optimize queries, and document TimescaleDB/ClickHouse scaling path
-- [ ] #42 Create Plugin SDK (2 example plugins) and YAML community detection rule format + test harness
-- [ ] #43 Build MkDocs Material docs site, demo mode with seeded data, and publish v1.0.0 release
+- [x] #41 Run load/benchmark tests, optimize queries, and document TimescaleDB/ClickHouse scaling path
+- [x] #42 Create Plugin SDK (2 example plugins) and YAML community detection rule format + test harness
+- [x] #43 Build MkDocs Material docs site, demo mode with seeded data, and publish v1.0.0 release
