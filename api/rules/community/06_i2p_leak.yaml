@@ -1,0 +1,23 @@
+id: i2p_leak
+title: I2P .i2p domain queried over DNS
+severity: 60
+mitre_technique: T1090.003
+provenance: dns-monitor community
+false_positive_notes: Developer testing I2P tooling
+tags:
+- community
+- dns
+window_seconds: 300
+match:
+- field: qname_norm
+  operator: endswith
+  value: .i2p
+tests:
+- name: positive
+  event:
+    qname_norm: site.i2p
+  expect_match: true
+- name: negative
+  event:
+    qname_norm: example.com
+  expect_match: false

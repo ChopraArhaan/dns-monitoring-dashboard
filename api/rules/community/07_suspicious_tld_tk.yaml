@@ -1,0 +1,23 @@
+id: suspicious_tld_tk
+title: Query to high-abuse .tk TLD
+severity: 45
+mitre_technique: T1583.001
+provenance: dns-monitor community
+false_positive_notes: Legitimate free personal sites
+tags:
+- community
+- dns
+window_seconds: 300
+match:
+- field: qname_norm
+  operator: endswith
+  value: .tk
+tests:
+- name: positive
+  event:
+    qname_norm: free.tk
+  expect_match: true
+- name: negative
+  event:
+    qname_norm: site.org
+  expect_match: false

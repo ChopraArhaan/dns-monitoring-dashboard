@@ -1,0 +1,23 @@
+id: punycode_idn
+title: IDN Punycode (xn--) domain lookup
+severity: 48
+mitre_technique: T1036.005
+provenance: dns-monitor community
+false_positive_notes: Legitimate internationalized domain names
+tags:
+- community
+- dns
+window_seconds: 300
+match:
+- field: qname_norm
+  operator: contains
+  value: xn--
+tests:
+- name: positive
+  event:
+    qname_norm: xn--pple-43d.com
+  expect_match: true
+- name: negative
+  event:
+    qname_norm: apple.com
+  expect_match: false
