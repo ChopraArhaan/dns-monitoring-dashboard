@@ -1,0 +1,26 @@
+name: Benchmarks (Scheduled / Manual)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 5 * * 0"
+
+jobs:
+  bench:
+    name: Run CPU Microbenchmarks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: |
+          cd api && pip install -e ".[dev]"
+          cd ..
+          python bench/run_benchmarks.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-results
+          path: |
+            bench/results.json
+            docs/benchmarks-v1.md
