@@ -19,3 +19,4 @@ what has **not** been tested at scale, and which architectural assumptions still
 - **In-process rate limiter:** `InProcessRateLimiter` does not share state across API replicas; deploy Redis or ingress rate limiting for HA.
 - **Site scoping vs. hard multi-tenancy:** Per ADR 0003, full PostgreSQL RLS multi-tenancy is deferred.
 - **Python plugins are trusted code:** Plugins installed under `examples/plugins/` or entry points are **not sandboxed**.
+- **Interactive relationship graph UI (`#29`, reopened):** Only the server-side bounded neighbor API and accessible table/HTML fallback exist in `InvestigationPanel.tsx`; an interactive canvas/WebGL graph (Cytoscape.js or Sigma.js, React 19 compatible, ~2,000 nodes) is planned post-RC.
