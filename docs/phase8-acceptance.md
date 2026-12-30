@@ -2,7 +2,7 @@
 
 | # | Acceptance Item | Status | Evidence / Notes |
 |---|-----------------|--------|------------------|
-| 1 | Bounded relationship graph (`hops=1..2`, hubs hidden, eTLD+1 toggle, truncation flag) | **Done** | `api/app/investigation/graph.py`, `api/tests/test_phase8_investigation.py` |
+| 1 | Bounded relationship graph (`hops=1..2`, hubs hidden, eTLD+1 toggle, truncation flag) | **Partial** | Server-side graph API (`api/app/investigation/graph.py`) is done; UI (`InvestigationPanel.tsx`) renders only the accessible table/HTML fallback — no interactive canvas/WebGL graph yet (reopened `#29`). |
 | 2 | Passive-DNS batched idempotent upsert, domain & reverse-IP history | **Done** | `api/app/investigation/passive_dns.py`, migration `0009_investigation` |
 | 3 | Time-travel snapshot with explicit retention-boundary warning | **Done** | `get_time_travel_snapshot()`, `/api/v1/investigation/time-travel` |
 | 4 | Attack-chain correlator with hub/popularity penalty & corroboration escalation | **Done** | `api/app/investigation/correlator.py`, `api/correlation_rules.yaml`, 200-scenario eval below |
