@@ -1,18 +1,39 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { fetchHealth } from "./api";
-import { AiAssistantPanel } from "./components/AiAssistantPanel";
-import { AlertsPanel } from "./components/AlertsPanel";
 import { AskBar } from "./components/AskBar";
-import { DetectorsPanel } from "./components/DetectorsPanel";
-import { DevicesPanel } from "./components/DevicesPanel";
-import { InvestigationPanel } from "./components/InvestigationPanel";
-import { LiveStreamPanel } from "./components/LiveStreamPanel";
-import { OverviewPanel } from "./components/OverviewPanel";
 import { QueryDetailModal } from "./components/QueryDetailModal";
-import { ResponsePanel } from "./components/ResponsePanel";
-import { SearchPanel } from "./components/SearchPanel";
-import { ThreatIntelPanel } from "./components/ThreatIntelPanel";
 import type { ActiveTab, DnsEventItem, HealthData, SearchFilters, ThemeMode } from "./types";
+
+const AiAssistantPanel = lazy(() =>
+  import("./components/AiAssistantPanel").then((m) => ({ default: m.AiAssistantPanel })),
+);
+const AlertsPanel = lazy(() =>
+  import("./components/AlertsPanel").then((m) => ({ default: m.AlertsPanel })),
+);
+const DetectorsPanel = lazy(() =>
+  import("./components/DetectorsPanel").then((m) => ({ default: m.DetectorsPanel })),
+);
+const DevicesPanel = lazy(() =>
+  import("./components/DevicesPanel").then((m) => ({ default: m.DevicesPanel })),
+);
+const InvestigationPanel = lazy(() =>
+  import("./components/InvestigationPanel").then((m) => ({ default: m.InvestigationPanel })),
+);
+const LiveStreamPanel = lazy(() =>
+  import("./components/LiveStreamPanel").then((m) => ({ default: m.LiveStreamPanel })),
+);
+const OverviewPanel = lazy(() =>
+  import("./components/OverviewPanel").then((m) => ({ default: m.OverviewPanel })),
+);
+const ResponsePanel = lazy(() =>
+  import("./components/ResponsePanel").then((m) => ({ default: m.ResponsePanel })),
+);
+const SearchPanel = lazy(() =>
+  import("./components/SearchPanel").then((m) => ({ default: m.SearchPanel })),
+);
+const ThreatIntelPanel = lazy(() =>
+  import("./components/ThreatIntelPanel").then((m) => ({ default: m.ThreatIntelPanel })),
+);
 
 function readInitialFilters(): SearchFilters {
   const p = new URLSearchParams(window.location.search);
@@ -239,24 +260,26 @@ export default function App() {
 
       <AskBar />
 
-      {tab === "overview" && (
-        <OverviewPanel onDrillDown={handleDrillDown} onOpenAlerts={() => setTab("alerts")} />
-      )}
-      {tab === "alerts" && <AlertsPanel onSelectEvent={setSelectedEvent} />}
-      {tab === "devices" && <DevicesPanel />}
-      {tab === "intel" && <ThreatIntelPanel />}
-      {tab === "investigation" && <InvestigationPanel />}
-      {tab === "response" && <ResponsePanel />}
-      {tab === "ai" && <AiAssistantPanel />}
-      {tab === "detectors" && <DetectorsPanel />}
-      {tab === "live" && <LiveStreamPanel onSelectEvent={setSelectedEvent} />}
-      {tab === "search" && (
-        <SearchPanel
-          filters={filters}
-          onChangeFilters={setFilters}
-          onSelectEvent={setSelectedEvent}
-        />
-      )}
+      <Suspense fallback={<div className="card muted">Loading panel…</div>}>
+        {tab === "overview" && (
+          <OverviewPanel onDrillDown={handleDrillDown} onOpenAlerts={() => setTab("alerts")} />
+        )}
+        {tab === "alerts" && <AlertsPanel onSelectEvent={setSelectedEvent} />}
+        {tab === "devices" && <DevicesPanel />}
+        {tab === "intel" && <ThreatIntelPanel />}
+        {tab === "investigation" && <InvestigationPanel />}
+        {tab === "response" && <ResponsePanel />}
+        {tab === "ai" && <AiAssistantPanel />}
+        {tab === "detectors" && <DetectorsPanel />}
+        {tab === "live" && <LiveStreamPanel onSelectEvent={setSelectedEvent} />}
+        {tab === "search" && (
+          <SearchPanel
+            filters={filters}
+            onChangeFilters={setFilters}
+            onSelectEvent={setSelectedEvent}
+          />
+        )}
+      </Suspense>
 
       <QueryDetailModal event={selectedEvent} onClose={() => setSelectedEvent(null)} />
     </main>

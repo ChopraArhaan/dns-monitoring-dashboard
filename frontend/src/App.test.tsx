@@ -62,6 +62,9 @@ describe("App", () => {
       if (url.includes("/api/pipeline/status")) {
         return Promise.resolve(new Response(JSON.stringify(mockPipeline), { status: 200 }));
       }
+      if (url.includes("/api/v1/views")) {
+        return Promise.resolve(new Response(JSON.stringify([]), { status: 200 }));
+      }
       return Promise.resolve(
         new Response(JSON.stringify({ items: [], total: 0, limit: 25, offset: 0 }), {
           status: 200,
@@ -74,7 +77,7 @@ describe("App", () => {
     await waitFor(() => {
       expect(screen.getByText("API: OK (connected)")).toBeInTheDocument();
     });
-    expect(screen.getByText("42")).toBeInTheDocument();
+    expect(await screen.findByText("42")).toBeInTheDocument();
     expect(screen.getByText(/Geo\/ASN providers arrive in Phase 7/i)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Theme:"), { target: { value: "light" } });
@@ -106,6 +109,9 @@ describe("App", () => {
       if (url.includes("/api/v1/views")) {
         return Promise.resolve(new Response(JSON.stringify([]), { status: 200 }));
       }
+      if (url.includes("/api/v1/views")) {
+        return Promise.resolve(new Response(JSON.stringify([]), { status: 200 }));
+      }
       return Promise.resolve(
         new Response(JSON.stringify({ items: [], total: 0, limit: 25, offset: 0 }), {
           status: 200,
@@ -114,19 +120,43 @@ describe("App", () => {
     });
 
     render(<App />);
-    await waitFor(() => expect(screen.getByText("github.com")).toBeInTheDocument());
-    fireEvent.click(screen.getByText("github.com"));
+    const domainBtn = await screen.findByText("github.com", {}, { timeout: 3000 });
+    fireEvent.click(domainBtn);
 
-    await waitFor(() => {
-      expect(screen.getByLabelText("Domain filter")).toHaveValue("github.com");
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByLabelText("Domain filter")).toHaveValue("github.com");
+      },
+      { timeout: 3000 },
+    );
   });
 
   it("syncs filters from URL search params and handles SSE reconnect/backoff", async () => {
     window.history.replaceState(null, "", "?tab=search&domain=evil.example&rcode=NXDOMAIN");
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(JSON.stringify({ items: [], total: 0, limit: 25, offset: 0 }), { status: 200 }),
-    );
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.endsWith("/health")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              status: "ok",
+              database: "connected",
+              service: "dns-monitoring-dashboard",
+              version: "0.1.0",
+            }),
+            { status: 200 },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/views")) {
+        return Promise.resolve(new Response(JSON.stringify([]), { status: 200 }));
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ items: [], total: 0, limit: 25, offset: 0 }), {
+          status: 200,
+        }),
+      );
+    });
 
     class MockEventSource {
       static instances: MockEventSource[] = [];
@@ -147,7 +177,9 @@ describe("App", () => {
     });
 
     fireEvent.click(screen.getByRole("tab", { name: "Live Stream" }));
-    expect(MockEventSource.instances.length).toBeGreaterThanOrEqual(1);
+    await waitFor(() => {
+      expect(MockEventSource.instances.length).toBeGreaterThanOrEqual(1);
+    });
     const es = MockEventSource.instances[0];
     es.onerror?.();
     await waitFor(() => {
