@@ -57,6 +57,23 @@ def main(argv: list[str] | None = None) -> int:
             help="Path to directory containing *.yaml rules",
         )
 
+    p_val = sub.add_parser("validate", help="Real-traffic validation report & day-split FP tuning")
+    v_sub = p_val.add_subparsers(dest="validate_cmd", required=True)
+    pv_rep = v_sub.add_parser("report", help="Generate aggregate report.json & triage.csv")
+    pv_rep.add_argument("--input", required=True, help="Input alerts JSON file")
+    pv_rep.add_argument("--out-dir", default="validation_out", help="Output directory")
+    pv_rep.add_argument(
+        "--no-anonymize",
+        action="store_true",
+        help="Disable HMAC pseudonymization (local private use only)",
+    )
+    pv_tune = v_sub.add_parser("tune", help="Day-split false-positive threshold & allowlist tuning")
+    pv_tune.add_argument("--triage", required=True, help="Labeled triage.csv file (label=tp|fp)")
+    pv_tune.add_argument("--train-days", required=True, help="Comma-separated ISO dates for tuning")
+    pv_tune.add_argument(
+        "--eval-days", required=True, help="Comma-separated ISO dates for held-out eval"
+    )
+
     args = parser.parse_args(argv)
 
     if args.command == "init-secrets":
@@ -84,6 +101,36 @@ def main(argv: list[str] | None = None) -> int:
         for fail in report["failures"]:
             print(f"  FAIL: {fail}", file=sys.stderr)
         return 0 if report["ok"] else 1
+
+    if args.command == "validate":
+        import json
+
+        from app.validation import analyze_triage_csv, write_validation_outputs
+
+        if args.validate_cmd == "report":
+            anonymize = not args.no_anonymize
+            hmac_secret = os.environ.get("PSEUDONYMIZE_SECRET", "")
+            rep = write_validation_outputs(
+                Path(args.input),
+                Path(args.out_dir),
+                anonymize=anonymize,
+                hmac_secret=hmac_secret,
+            )
+            print(
+                f"Wrote validation report ({rep['total_alerts']} alerts, "
+                f"anonymized={rep['anonymized']}) to {args.out_dir}."
+            )
+            return 0
+        if args.validate_cmd == "tune":
+            train_days = {d.strip() for d in args.train_days.split(",") if d.strip()}
+            eval_days = {d.strip() for d in args.eval_days.split(",") if d.strip()}
+            res = analyze_triage_csv(
+                Path(args.triage).read_text(encoding="utf-8"),
+                train_days=train_days,
+                eval_days=eval_days,
+            )
+            print(json.dumps(res, indent=2))
+            return 0
 
     return 1
 
