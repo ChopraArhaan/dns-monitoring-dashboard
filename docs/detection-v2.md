@@ -1,6 +1,8 @@
 # Detection Engine v2 — Advanced Detectors & Evaluation Honesty (`docs/detection-v2.md`)
 
-## Evaluation Honesty Statement
+## Evaluation Honesty Statement (**Synthetic** vs. Real-Traffic)
+
+- **All committed detector metrics in this document are `synthetic`** (generated/styled fixtures, not real enterprise or live-malware PCAP captures). Real-traffic validation is performed via `dnsdash validate` and `api/scripts/eval_public_pcaps.py` (see `docs/real-traffic-testing.md`); until an operator supplies labeled real traffic, real-world precision/recall remain **not measured**.
 
 - **`heldout_eval.json` Provenance:** The committed `api/tests/fixtures/heldout_eval.json` was **synthetically styled after Tranco top-domain patterns** (it was *not* downloaded from a live Tranco endpoint during CI). To evaluate against a real dated Tranco list, run `python api/scripts/fetch_tranco_heldout.py --count 500`.
 - **What "1.000 Precision / Recall" Does NOT Mean:** High scores on synthetic random-string DGA families (`conficker_like`, `locky_like`, `cryptolocker_like`, `bamital_like`, `alnum_random`) and synthetic suspicious domains **do not** guarantee equivalent real-world accuracy. Real-world networks face:
