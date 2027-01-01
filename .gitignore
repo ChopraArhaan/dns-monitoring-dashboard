@@ -62,3 +62,7 @@ Thumbs.db
 *.sqlite
 *.sqlite3
 pgdata/
+
+# Local exports and Playwright screenshots
+issues-export*
+frontend/e2e/screenshots/

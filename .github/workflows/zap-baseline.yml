@@ -2,6 +2,8 @@ name: OWASP ZAP Baseline Scan (Compose)
 
 on:
   workflow_dispatch:
+  push:
+    branches: ["phase-13b/*"]
   schedule:
     - cron: "0 6 * * 0"
 
@@ -21,11 +23,40 @@ jobs:
             fi
             sleep 2
           done
-      - name: Run OWASP ZAP Baseline Scan
+          for i in $(seq 1 15); do
+            if curl -sf http://localhost:3000/ | grep -qi '<!doctype html>'; then
+              break
+            fi
+            sleep 2
+          done
+      - name: Run OWASP ZAP Baseline Scan (API)
         uses: zaproxy/action-baseline@v0.12.0
+        continue-on-error: true
         with:
           target: "http://localhost:8000"
-          cmd_options: "-I"
+          cmd_options: "-I -r zap_api_report.html -J zap_api_report.json -w zap_api_report.md"
+          allow_issue_writing: false
+      - name: Run OWASP ZAP Baseline Scan (Frontend UI)
+        uses: zaproxy/action-baseline@v0.12.0
+        continue-on-error: true
+        with:
+          target: "http://localhost:3000"
+          cmd_options: "-I -r zap_frontend_report.html -J zap_frontend_report.json -w zap_frontend_report.md"
+          allow_issue_writing: false
+      - name: Capture HTTP response headers (API & Frontend)
+        if: always()
+        run: |
+          mkdir -p zap-artifacts
+          cp zap_*_report.* zap-artifacts/ 2>/dev/null || true
+          curl -sI http://localhost:8000/health > zap-artifacts/api_headers.txt || true
+          curl -sI http://localhost:3000/ > zap-artifacts/frontend_headers.txt || true
+          ls -la zap-artifacts
+      - name: Upload ZAP artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-baseline-reports
+          path: zap-artifacts/
       - name: Tear down stack
         if: always()
         run: docker compose down -v

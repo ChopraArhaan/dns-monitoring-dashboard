@@ -1,0 +1,250 @@
+name: Phase 13b Measurements
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["phase-13b/*"]
+
+jobs:
+  pg-explain-10m:
+    name: 10M-row PostgreSQL EXPLAIN (ANALYZE, BUFFERS)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: dns_user
+          POSTGRES_PASSWORD: change_me_in_prod
+          POSTGRES_DB: dns_monitor
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+asyncpg://dns_user:change_me_in_prod@localhost:5432/dns_monitor
+      PGPASSWORD: change_me_in_prod
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Capture runner hardware & migrate
+        run: |
+          mkdir -p bench-out
+          {
+            echo "=== DATE ==="; date -u
+            echo "=== UNAME ==="; uname -a
+            echo "=== CPU ==="; lscpu | grep -E "Model name|CPU\(s\)|Thread|Core" || true
+            echo "=== MEM ==="; free -h
+            echo "=== DISK ==="; df -h /
+            echo "=== PSQL ==="; psql -h localhost -U dns_user -d dns_monitor -c "SELECT version();"
+          } > bench-out/explain_10m.txt
+          cd api && pip install -e "." && alembic upgrade head
+      - name: Seed 10M rows & run EXPLAIN (ANALYZE, BUFFERS)
+        run: |
+          psql -h localhost -U dns_user -d dns_monitor -v ON_ERROR_STOP=1 -f api/scripts/seed_10m.sql >> bench-out/explain_10m.txt 2>&1
+          psql -h localhost -U dns_user -d dns_monitor -v ON_ERROR_STOP=1 -f api/scripts/explain_10m.sql >> bench-out/explain_10m.txt 2>&1
+          psql -h localhost -U dns_user -d dns_monitor -v ON_ERROR_STOP=1 -f api/scripts/explain_10m_queries.sql >> bench-out/explain_10m.txt 2>&1
+          tail -n 120 bench-out/explain_10m.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pg-explain-10m
+          path: bench-out/
+
+  k6-load-test:
+    name: k6 Load Test vs Compose Stack
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Capture runner hardware & start Compose stack
+        run: |
+          mkdir -p k6-out
+          {
+            echo "=== DATE ==="; date -u
+            echo "=== CPU ==="; lscpu | grep -E "Model name|CPU\(s\)" || true
+            echo "=== MEM ==="; free -h
+          } > k6-out/runner.txt
+          cp .env.example .env
+          echo "API_RATE_LIMIT_PER_MINUTE=100000" >> .env
+          docker compose up -d --build
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:8000/health | grep -q '"status":"ok"'; then
+              break
+            fi
+            sleep 2
+          done
+      - name: Seed 100k events for realistic query load
+        run: |
+          docker compose exec -T postgres psql -U dns_user -d dns_monitor -v ON_ERROR_STOP=1 -c "
+            SET synchronous_commit = off;
+            INSERT INTO dns_events (
+              event_id, timestamp, client_ip, server_ip, qname, qname_raw, qname_norm,
+              qtype, rcode, protocol, latency_ms, packet_size, status, sensor_id
+            )
+            SELECT
+              'seed-' || g::text,
+              NOW() - ((g % 3600)::double precision * INTERVAL '1 second'),
+              '10.0.0.' || (1 + (g % 100))::text,
+              '8.8.8.8',
+              'svc-' || (g % 500)::text || '.example.test',
+              'svc-' || (g % 500)::text || '.example.test',
+              'svc-' || (g % 500)::text || '.example.test',
+              CASE WHEN g % 10 = 0 THEN 'TXT' ELSE 'A' END,
+              CASE WHEN g % 7 = 0 THEN 'NXDOMAIN' ELSE 'NOERROR' END,
+              'UDP',
+              5.0 + (g % 80),
+              90,
+              'paired',
+              'sensor-1'
+            FROM generate_series(1, 100000) AS g;
+            ANALYZE dns_events;
+            SELECT count(*) FROM dns_events;
+          " | tee k6-out/seed.txt
+      - name: Install k6 & run realistic load mix
+        run: |
+          docker run --rm --network host -v "$PWD/bench:/bench" -v "$PWD/k6-out:/out" \
+            grafana/k6:latest run --summary-export /out/k6-summary.json \
+            -e BASE_URL=http://localhost:8000 /bench/load_k6_realistic.js | tee k6-out/k6-stdout.txt
+      - name: Tear down stack
+        if: always()
+        run: docker compose down -v
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: k6-load-results
+          path: k6-out/
+
+  vite8-build-bench:
+    name: Vite 6 vs Vite 8 Cleared-Cache Build Bench (3 runs, median)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Benchmark Vite 6 (3b5fee3) vs Vite 8 (751d133) & verify Node version
+        run: |
+          mkdir -p vite-out
+          node -v > vite-out/node_versions.txt
+          npm -v >> vite-out/node_versions.txt
+          docker run --rm node:22-alpine node -v >> vite-out/node_versions.txt
+          grep -n "FROM node:" frontend/Dockerfile >> vite-out/node_versions.txt
+          grep -n "node-version" .github/workflows/ci.yml >> vite-out/node_versions.txt
+          python3 - <<'PY'
+          import json, os, shutil, statistics, subprocess, time, pathlib
+
+          def bench_ref(label, sha):
+              wt = pathlib.Path(f"/tmp/wt-{label}")
+              if wt.exists():
+                  shutil.rmtree(wt)
+              subprocess.run(["git", "worktree", "add", "--detach", str(wt), sha], check=True)
+              fe = wt / "frontend"
+              subprocess.run(["npm", "ci"], cwd=fe, check=True)
+              vite_ver = json.loads((fe / "node_modules/vite/package.json").read_text())["version"]
+              engines = json.loads((fe / "node_modules/vite/package.json").read_text()).get("engines", {})
+              runs = []
+              for i in range(3):
+                  for p in [fe / "dist", fe / "node_modules/.vite"]:
+                      if p.exists():
+                          shutil.rmtree(p)
+                  for tb in fe.glob("*.tsbuildinfo"):
+                      tb.unlink()
+                  t0 = time.perf_counter()
+                  subprocess.run(["npm", "run", "build"], cwd=fe, check=True)
+                  dt = round(time.perf_counter() - t0, 3)
+                  runs.append(dt)
+              assets = {f.name: f.stat().st_size for f in sorted((fe / "dist/assets").glob("*.js"))}
+              subprocess.run(["git", "worktree", "remove", "--force", str(wt)], check=True)
+              return {"label": label, "sha": sha, "vite_version": vite_ver, "engines": engines, "runs_s": runs, "median_s": round(statistics.median(runs), 3), "assets_bytes": assets}
+
+          res = {
+              "date_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+              "node": subprocess.check_output(["node", "-v"], text=True).strip(),
+              "vite6": bench_ref("vite6", "3b5fee3"),
+              "vite8": bench_ref("vite8", "751d133"),
+          }
+          pathlib.Path("vite-out/vite-bench.json").write_text(json.dumps(res, indent=2))
+          print(json.dumps(res, indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vite8-build-bench
+          path: vite-out/
+
+  graph-2000-bench:
+    name: Graph 2000-Node FPS, Axe & Screenshots
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install deps, build & run 2000-node Playwright benchmark
+        env:
+          RUN_GRAPH_BENCH: "1"
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:4173
+        run: |
+          npm ci
+          npm install --no-save axe-core
+          npx playwright install chromium --with-deps
+          npm run build
+          npx vite preview --host 127.0.0.1 --port 4173 &
+          PREVIEW_PID=$!
+          for i in $(seq 1 20); do
+            if curl -sf http://127.0.0.1:4173 >/dev/null; then break; fi
+            sleep 1
+          done
+          npx playwright test e2e/bench-graph.spec.ts
+          kill $PREVIEW_PID || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: graph-2000-bench
+          path: frontend/graph-bench-out/
+
+  ollama-eval:
+    name: Ollama Real-Model Eval (qwen2.5:0.5b)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Capture hardware & install API deps
+        run: |
+          mkdir -p ollama-out
+          {
+            echo "=== DATE ==="; date -u
+            echo "=== CPU ==="; lscpu | grep -E "Model name|CPU\(s\)" || true
+            echo "=== MEM ==="; free -h
+            echo "=== DISK ==="; df -h /
+          } > ollama-out/runner.txt
+          cd api && pip install -e "."
+      - name: Install Ollama, pull qwen2.5:0.5b & evaluate
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve > ollama-out/ollama-serve.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:11434/api/tags >/dev/null; then break; fi
+            sleep 1
+          done
+          ollama pull qwen2.5:0.5b
+          python api/scripts/eval_ollama_real.py --model qwen2.5:0.5b --nl-limit 54 --summary-n 30 --timeout 45 --out ollama-out/ollama_eval_results.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ollama-eval-results
+          path: ollama-out/
