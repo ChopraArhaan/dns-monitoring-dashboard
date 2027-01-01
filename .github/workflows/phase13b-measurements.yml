@@ -19,6 +19,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
+          --shm-size=2g
           --health-cmd pg_isready
           --health-interval 5s
           --health-timeout 5s
@@ -70,12 +71,14 @@ jobs:
           fetch-depth: 0
       - name: Run apples-to-apples k6 BEFORE (53b6aa8) and AFTER (HEAD)
         run: |
-          mkdir -p k6-out
+          REPO_ROOT="$PWD"
+          mkdir -p "$REPO_ROOT/k6-out"
+          chmod 777 "$REPO_ROOT/k6-out"
           {
             echo "=== DATE ==="; date -u
             echo "=== CPU ==="; lscpu | grep -E "Model name|CPU\(s\)" || true
             echo "=== MEM ==="; free -h
-          } > k6-out/runner.txt
+          } > "$REPO_ROOT/k6-out/runner.txt"
 
           run_k6_for_dir() {
             local LABEL="$1"
@@ -121,10 +124,10 @@ jobs:
                 FROM generate_series(1, 100000) AS g;
                 ANALYZE dns_events;
               "
-              docker run --rm --network host -v "$PWD/bench:/bench" -v "$OLDPWD/k6-out:/out" \
+              docker run --rm --network host -v "$REPO_ROOT/bench:/bench" -v "$REPO_ROOT/k6-out:/out" \
                 grafana/k6:latest run --summary-export "/out/k6-${LABEL}-summary.json" \
                 -e BASE_URL=http://localhost:8000 /bench/load_k6_realistic.js \
-                | tee "$OLDPWD/k6-out/k6-${LABEL}-stdout.txt"
+                | tee "$REPO_ROOT/k6-out/k6-${LABEL}-stdout.txt"
               docker compose -f docker-compose.yml -f docker-compose.k6.yml down -v
             )
           }
@@ -133,8 +136,7 @@ jobs:
           run_k6_for_dir "before" "/tmp/k6-before"
           git worktree remove --force /tmp/k6-before
 
-          # Copy current bench script if needed & run AFTER
-          run_k6_for_dir "after" "$PWD"
+          run_k6_for_dir "after" "$REPO_ROOT"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -164,7 +166,7 @@ jobs:
                 timeout: 3s
                 retries: 15
             api-1:
-              build: ./api
+              build: ../api
               container_name: ha-api-1
               depends_on:
                 postgres:
@@ -177,11 +179,18 @@ jobs:
                 SENSOR_ENROLLMENT_TOKEN: ha-enroll-token-123456
               ports:
                 - "18001:8000"
+              healthcheck:
+                test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+                interval: 3s
+                timeout: 3s
+                retries: 15
             api-2:
-              build: ./api
+              build: ../api
               container_name: ha-api-2
               depends_on:
                 postgres:
+                  condition: service_healthy
+                api-1:
                   condition: service_healthy
               environment:
                 DATABASE_URL: postgresql+asyncpg://dns_user:change_me_in_prod@postgres:5432/dns_monitor

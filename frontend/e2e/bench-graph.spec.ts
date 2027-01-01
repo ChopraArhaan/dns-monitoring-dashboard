@@ -69,11 +69,19 @@ test("2000-node graph render, frame-rate trace, screenshots & accessibility", as
   fs.mkdirSync(outDir, { recursive: true });
   const payload = makeSyntheticGraph(2000);
 
+  const consoleErrors: string[] = [];
+  page.on("pageerror", (err) => consoleErrors.push(`pageerror: ${err.message}`));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") consoleErrors.push(`console.error: ${msg.text()}`);
+  });
+
+  const corsHeaders = { "Access-Control-Allow-Origin": "*" };
   // Register catch-all FIRST because Playwright matches routes LIFO (last wins).
   await page.route("**/api/v1/**", (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/json",
+      headers: corsHeaders,
       body: JSON.stringify({ items: [], total: 0 }),
     }),
   );
@@ -81,6 +89,7 @@ test("2000-node graph render, frame-rate trace, screenshots & accessibility", as
     route.fulfill({
       status: 200,
       contentType: "application/json",
+      headers: corsHeaders,
       body: JSON.stringify({
         status: "ok",
         database: "connected",
@@ -90,12 +99,18 @@ test("2000-node graph render, frame-rate trace, screenshots & accessibility", as
     }),
   );
   await page.route("**/api/v1/investigation/incidents", (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: corsHeaders,
+      body: "[]",
+    }),
   );
   await page.route("**/api/v1/investigation/mitre", (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/json",
+      headers: corsHeaders,
       body: JSON.stringify({ techniques: [], covered_count: 0, total_count: 0 }),
     }),
   );
@@ -103,6 +118,7 @@ test("2000-node graph render, frame-rate trace, screenshots & accessibility", as
     route.fulfill({
       status: 200,
       contentType: "application/json",
+      headers: corsHeaders,
       body: JSON.stringify(payload),
     }),
   );
@@ -194,8 +210,10 @@ test("2000-node graph render, frame-rate trace, screenshots & accessibility", as
     edgeCount: payload.edges.length,
     initialRenderMs,
     rafStats,
+    consoleErrors,
     axe: axeSummary,
   };
   fs.writeFileSync(path.join(outDir, "graph-bench.json"), JSON.stringify(report, null, 2));
   console.log("GRAPH BENCH:", JSON.stringify(report));
+  expect(consoleErrors.filter((e) => /Content Security Policy/i.test(e))).toEqual([]);
 });
