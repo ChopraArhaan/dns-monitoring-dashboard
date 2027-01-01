@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import {
   fetchGraphNeighbors,
   fetchIncidents,
@@ -8,6 +8,7 @@ import {
   fetchTimeTravel,
   runCorrelation,
 } from "../api";
+import { GraphErrorBoundary } from "./GraphErrorBoundary";
 import type {
   GraphResponse,
   IncidentItem,
@@ -16,10 +17,15 @@ import type {
   TimeTravelSnapshot,
 } from "../types";
 
+const RelationshipGraph = lazy(() =>
+  import("./RelationshipGraph").then((m) => ({ default: m.RelationshipGraph })),
+);
+
 export function InvestigationPanel() {
   const [graph, setGraph] = useState<GraphResponse | null>(null);
   const [hideHubs, setHideHubs] = useState(true);
   const [groupEtld1, setGroupEtld1] = useState(true);
+  const [viewMode, setViewMode] = useState<"graph" | "table">("graph");
   const [seedNode, setSeedNode] = useState("");
   const [incidents, setIncidents] = useState<IncidentItem[]>([]);
   const [mitre, setMitre] = useState<MitreCoverage | null>(null);
@@ -104,8 +110,15 @@ export function InvestigationPanel() {
             gap: "0.5rem",
           }}
         >
-          <h2 style={{ margin: 0 }}>Relationship Graph (Accessible Table View)</h2>
+          <h2 style={{ margin: 0 }}>Relationship Graph</h2>
           <div style={{ display: "flex", gap: "0.75rem", alignItems: "center", flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setViewMode((m) => (m === "graph" ? "table" : "graph"))}
+            >
+              {viewMode === "graph" ? "Accessible Table View" : "Interactive Graph View"}
+            </button>
             <label>
               <input
                 type="checkbox"
@@ -135,52 +148,65 @@ export function InvestigationPanel() {
             {graph.limits.max_edges} edges).
           </p>
         )}
-        <div className="table-wrap" style={{ marginTop: "0.75rem" }}>
-          <table>
-            <thead>
-              <tr>
-                <th>Source</th>
-                <th>Relation</th>
-                <th>Target</th>
-                <th>Count</th>
-                <th>Types</th>
-                <th>Pivot</th>
-              </tr>
-            </thead>
-            <tbody>
-              {!graph || graph.edges.length === 0 ? (
+        {viewMode === "graph" && graph && graph.nodes.length > 0 && (
+          <GraphErrorBoundary>
+            <Suspense fallback={<p className="muted">Loading interactive graph…</p>}>
+              <RelationshipGraph
+                graph={graph}
+                onExpandNode={(id) => setSeedNode(id)}
+                onCollapseReset={() => setSeedNode("")}
+              />
+            </Suspense>
+          </GraphErrorBoundary>
+        )}
+        {(viewMode === "table" || !graph || graph.nodes.length === 0) && (
+          <div className="table-wrap" style={{ marginTop: "0.75rem" }}>
+            <table>
+              <thead>
                 <tr>
-                  <td colSpan={6} className="muted">
-                    No graph edges in the selected window.
-                  </td>
+                  <th>Source</th>
+                  <th>Relation</th>
+                  <th>Target</th>
+                  <th>Count</th>
+                  <th>Types</th>
+                  <th>Pivot</th>
                 </tr>
-              ) : (
-                graph.edges.slice(0, 50).map((edge, idx) => (
-                  <tr key={`${edge.source}-${edge.target}-${idx}`}>
-                    <td>
-                      <code>{edge.source}</code>
-                    </td>
-                    <td>{edge.relation}</td>
-                    <td>
-                      <code>{edge.target}</code>
-                    </td>
-                    <td>{edge.count}</td>
-                    <td className="muted">{edge.rtypes.join(", ") || "—"}</td>
-                    <td>
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        onClick={() => setSeedNode(edge.target)}
-                      >
-                        Pivot
-                      </button>
+              </thead>
+              <tbody>
+                {!graph || graph.edges.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="muted">
+                      No graph edges in the selected window.
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                ) : (
+                  graph.edges.slice(0, 50).map((edge, idx) => (
+                    <tr key={`${edge.source}-${edge.target}-${idx}`}>
+                      <td>
+                        <code>{edge.source}</code>
+                      </td>
+                      <td>{edge.relation}</td>
+                      <td>
+                        <code>{edge.target}</code>
+                      </td>
+                      <td>{edge.count}</td>
+                      <td className="muted">{edge.rtypes.join(", ") || "—"}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          onClick={() => setSeedNode(edge.target)}
+                        >
+                          Pivot
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       <div className="card">
