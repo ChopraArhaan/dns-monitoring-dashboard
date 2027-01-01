@@ -29,27 +29,23 @@ jobs:
             fi
             sleep 2
           done
-      - name: Run OWASP ZAP Baseline Scan (API)
-        uses: zaproxy/action-baseline@v0.12.0
-        continue-on-error: true
-        with:
-          target: "http://localhost:8000"
-          cmd_options: "-I -r zap_api_report.html -J zap_api_report.json -w zap_api_report.md"
-          allow_issue_writing: false
-      - name: Run OWASP ZAP Baseline Scan (Frontend UI)
-        uses: zaproxy/action-baseline@v0.12.0
-        continue-on-error: true
-        with:
-          target: "http://localhost:3000"
-          cmd_options: "-I -r zap_frontend_report.html -J zap_frontend_report.json -w zap_frontend_report.md"
-          allow_issue_writing: false
-      - name: Capture HTTP response headers (API & Frontend)
-        if: always()
+      - name: Run OWASP ZAP Baseline Scan (API & Frontend) with writable report dir
         run: |
           mkdir -p zap-artifacts
-          cp zap_*_report.* zap-artifacts/ 2>/dev/null || true
-          curl -sI http://localhost:8000/health > zap-artifacts/api_headers.txt || true
-          curl -sI http://localhost:3000/ > zap-artifacts/frontend_headers.txt || true
+          chmod 777 zap-artifacts
+          docker run --rm --network host -v "$PWD/zap-artifacts:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable zap-baseline.py \
+            -t http://localhost:8000 -I \
+            -r zap_api_report.html -J zap_api_report.json -w zap_api_report.md \
+            | tee zap-artifacts/zap_api_stdout.txt
+          docker run --rm --network host -v "$PWD/zap-artifacts:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable zap-baseline.py \
+            -t http://localhost:3000 -I \
+            -r zap_frontend_report.html -J zap_frontend_report.json -w zap_frontend_report.md \
+            | tee zap-artifacts/zap_frontend_stdout.txt
+          curl -sI http://localhost:8000/health > zap-artifacts/api_headers.txt
+          curl -sI http://localhost:3000/ > zap-artifacts/frontend_headers.txt
+          curl -sI http://localhost:3000/robots.txt > zap-artifacts/frontend_404_headers.txt || true
           ls -la zap-artifacts
       - name: Upload ZAP artifacts
         if: always()

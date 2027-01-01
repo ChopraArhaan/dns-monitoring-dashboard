@@ -16,7 +16,11 @@ def create_engine_and_sessionmaker(
     database_url: str,
 ) -> tuple[AsyncEngine, async_sessionmaker[AsyncSession]]:
     """Build an async SQLAlchemy engine and session factory."""
-    engine = create_async_engine(database_url, pool_pre_ping=True)
+    kwargs: dict[str, object] = {"pool_pre_ping": True}
+    if database_url.startswith("postgresql"):
+        kwargs["pool_size"] = 20
+        kwargs["max_overflow"] = 20
+    engine = create_async_engine(database_url, **kwargs)
     session_factory = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)
     return engine, session_factory
 

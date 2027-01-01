@@ -102,7 +102,7 @@ def _serialize_event(ev: DnsEvent) -> dict[str, Any]:
     }
 
 
-def _build_filtered_query(
+def _build_filter_conditions(
     *,
     client_ip: str | None,
     domain: str | None,
@@ -113,7 +113,7 @@ def _build_filtered_query(
     max_latency_ms: float | None,
     start_time: datetime | None,
     end_time: datetime | None,
-) -> Any:
+) -> list[Any]:
     now = datetime.now(UTC)
     effective_end = end_time or now
     effective_start = start_time or (effective_end - timedelta(hours=24))
@@ -133,33 +133,59 @@ def _build_filtered_query(
             detail=f"Time window cannot exceed {MAX_SEARCH_DAYS} days",
         )
 
-    stmt = select(DnsEvent).where(
+    conditions: list[Any] = [
         DnsEvent.timestamp >= effective_start,
         DnsEvent.timestamp <= effective_end,
-    )
+    ]
     if client_ip:
-        stmt = stmt.where(DnsEvent.client_ip == client_ip.strip())
+        conditions.append(DnsEvent.client_ip == client_ip.strip())
     if qtype:
-        stmt = stmt.where(DnsEvent.qtype == qtype.strip().upper())
+        conditions.append(DnsEvent.qtype == qtype.strip().upper())
     if rcode:
-        stmt = stmt.where(DnsEvent.rcode == rcode.strip().upper())
+        conditions.append(DnsEvent.rcode == rcode.strip().upper())
     if min_latency_ms is not None:
-        stmt = stmt.where(DnsEvent.latency_ms >= min_latency_ms)
+        conditions.append(DnsEvent.latency_ms >= min_latency_ms)
     if max_latency_ms is not None:
-        stmt = stmt.where(DnsEvent.latency_ms <= max_latency_ms)
+        conditions.append(DnsEvent.latency_ms <= max_latency_ms)
 
     if domain:
         clean_dom = domain.strip().lower()
         if domain_match == "exact":
-            stmt = stmt.where(DnsEvent.qname_norm == clean_dom)
+            conditions.append(DnsEvent.qname_norm == clean_dom)
         elif domain_match == "prefix":
             like_expr = f"{_escape_like(clean_dom)}%"
-            stmt = stmt.where(DnsEvent.qname_norm.like(like_expr, escape="\\"))
+            conditions.append(DnsEvent.qname_norm.like(like_expr, escape="\\"))
         else:
             like_expr = _pattern_to_sql_like(clean_dom)
-            stmt = stmt.where(DnsEvent.qname_norm.like(like_expr, escape="\\"))
+            conditions.append(DnsEvent.qname_norm.like(like_expr, escape="\\"))
 
-    return stmt.order_by(DnsEvent.timestamp.desc())
+    return conditions
+
+
+def _build_filtered_query(
+    *,
+    client_ip: str | None,
+    domain: str | None,
+    domain_match: DomainMatchMode,
+    qtype: str | None,
+    rcode: str | None,
+    min_latency_ms: float | None,
+    max_latency_ms: float | None,
+    start_time: datetime | None,
+    end_time: datetime | None,
+) -> Any:
+    conditions = _build_filter_conditions(
+        client_ip=client_ip,
+        domain=domain,
+        domain_match=domain_match,
+        qtype=qtype,
+        rcode=rcode,
+        min_latency_ms=min_latency_ms,
+        max_latency_ms=max_latency_ms,
+        start_time=start_time,
+        end_time=end_time,
+    )
+    return select(DnsEvent).where(*conditions).order_by(DnsEvent.timestamp.desc())
 
 
 @router.get("/search", response_model=EventSearchResponse)
@@ -178,7 +204,7 @@ async def search_events(
     db: AsyncSession = Depends(get_db),
 ) -> EventSearchResponse:
     """Search DNS events with parameterized SQL filters and enforced limits."""
-    stmt = _build_filtered_query(
+    conditions = _build_filter_conditions(
         client_ip=client_ip,
         domain=domain,
         domain_match=domain_match,
@@ -189,10 +215,19 @@ async def search_events(
         start_time=start_time,
         end_time=end_time,
     )
-
-    count_stmt = select(func.count()).select_from(stmt.order_by(None).subquery())
-    total = int((await db.execute(count_stmt)).scalar_one() or 0)
-    rows = (await db.execute(stmt.limit(limit).offset(offset))).scalars().all()
+    stmt = (
+        select(DnsEvent)
+        .where(*conditions)
+        .order_by(DnsEvent.timestamp.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    rows = (await db.execute(stmt)).scalars().all()
+    if offset == 0 and len(rows) < limit:
+        total = len(rows)
+    else:
+        count_stmt = select(func.count(DnsEvent.id)).where(*conditions)
+        total = int((await db.execute(count_stmt)).scalar_one() or 0)
     return EventSearchResponse(
         items=[_serialize_event(ev) for ev in rows],
         total=total,

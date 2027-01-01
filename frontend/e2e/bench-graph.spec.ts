@@ -69,6 +69,14 @@ test("2000-node graph render, frame-rate trace, screenshots & accessibility", as
   fs.mkdirSync(outDir, { recursive: true });
   const payload = makeSyntheticGraph(2000);
 
+  // Register catch-all FIRST because Playwright matches routes LIFO (last wins).
+  await page.route("**/api/v1/**", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ items: [], total: 0 }),
+    }),
+  );
   await page.route("**/health", (route) =>
     route.fulfill({
       status: 200,
@@ -81,13 +89,6 @@ test("2000-node graph render, frame-rate trace, screenshots & accessibility", as
       }),
     }),
   );
-  await page.route("**/api/v1/investigation/graph/neighbors**", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(payload),
-    }),
-  );
   await page.route("**/api/v1/investigation/incidents", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
   );
@@ -98,11 +99,11 @@ test("2000-node graph render, frame-rate trace, screenshots & accessibility", as
       body: JSON.stringify({ techniques: [], covered_count: 0, total_count: 0 }),
     }),
   );
-  await page.route("**/api/v1/**", (route) =>
+  await page.route("**/api/v1/investigation/graph/neighbors**", (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify({ items: [], total: 0 }),
+      body: JSON.stringify(payload),
     }),
   );
 

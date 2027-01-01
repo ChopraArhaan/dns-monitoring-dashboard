@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
 from app.core.hardening import SecurityHardeningMiddleware
-from app.db.session import AsyncSessionLocal, get_db
+from app.db.session import AsyncSessionLocal, engine, get_db
 from app.detection.leader import LeaderElector
 from app.detection.registry import DetectorRegistry
 from app.detection.worker import DetectionWorker
@@ -41,6 +41,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     """Create and configure the FastAPI application."""
     cfg = settings or get_settings()
 
+    leader_elector = LeaderElector(instance_id=cfg.instance_id or "api-primary")
     stream_broadcaster = StreamBroadcaster()
     detector_registry = DetectorRegistry(config_path=cfg.detection_config_path)
     detection_worker = DetectionWorker(
@@ -48,6 +49,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         registry=detector_registry,
         broadcaster=stream_broadcaster,
         queue_maxsize=cfg.detection_queue_maxsize,
+        engine=engine,
+        leader_elector=leader_elector,
     )
     ingestion_service = IngestionService(
         session_factory=AsyncSessionLocal,
@@ -90,7 +93,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.ingestion_service = ingestion_service
     application.state.maintenance_scheduler = maintenance_scheduler
     application.state.enrichment_registry = EnrichmentRegistry(cfg)
-    application.state.leader_elector = LeaderElector(instance_id="api-primary")
+    application.state.leader_elector = leader_elector
 
     application.add_middleware(
         SecurityHardeningMiddleware,
