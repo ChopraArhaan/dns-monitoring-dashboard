@@ -103,7 +103,17 @@ test("2000-node graph render, frame-rate trace, screenshots & accessibility", as
   );
   await page.route("**/api/v1/investigation/incidents", (route) => fulfillJson(route, []));
   await page.route("**/api/v1/investigation/mitre", (route) =>
-    fulfillJson(route, { techniques: [], covered_count: 0, total_count: 0 }),
+    fulfillJson(route, {
+      metadata: {
+        source: "MITRE ATT&CK Enterprise",
+        version: "16.1",
+        pinned_date: "2026-12-01",
+        license: "Apache-2.0",
+      },
+      techniques: {
+        "T1071.004": { name: "DNS", tactic: "Command and Control" },
+      },
+    }),
   );
   await page.route("**/api/v1/investigation/graph/neighbors**", (route) =>
     fulfillJson(route, payload),

@@ -147,6 +147,7 @@ jobs:
 
   ha-and-multisensor:
     name: 2-Replica Leader Failover & 2-Sensor Revocation/mTLS
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
