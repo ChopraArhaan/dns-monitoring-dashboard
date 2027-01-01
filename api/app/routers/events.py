@@ -226,7 +226,7 @@ async def search_events(
     if offset == 0 and len(rows) < limit:
         total = len(rows)
     else:
-        count_stmt = select(func.count(DnsEvent.id)).where(*conditions)
+        count_stmt = select(func.count()).select_from(DnsEvent).where(*conditions)
         total = int((await db.execute(count_stmt)).scalar_one() or 0)
     return EventSearchResponse(
         items=[_serialize_event(ev) for ev in rows],

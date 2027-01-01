@@ -75,59 +75,55 @@ test("2000-node graph render, frame-rate trace, screenshots & accessibility", as
     if (msg.type() === "error") consoleErrors.push(`console.error: ${msg.text()}`);
   });
 
-  const corsHeaders = { "Access-Control-Allow-Origin": "*" };
+  const corsHeaders = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Headers": "*",
+    "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+  };
+  const fulfillJson = (route: import("@playwright/test").Route, body: unknown) => {
+    if (route.request().method() === "OPTIONS") {
+      return route.fulfill({ status: 204, headers: corsHeaders });
+    }
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: corsHeaders,
+      body: JSON.stringify(body),
+    });
+  };
   // Register catch-all FIRST because Playwright matches routes LIFO (last wins).
-  await page.route("**/api/v1/**", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      headers: corsHeaders,
-      body: JSON.stringify({ items: [], total: 0 }),
-    }),
-  );
+  await page.route("**/api/v1/**", (route) => fulfillJson(route, { items: [], total: 0 }));
   await page.route("**/health", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      headers: corsHeaders,
-      body: JSON.stringify({
-        status: "ok",
-        database: "connected",
-        service: "dns-monitoring-dashboard",
-        version: "0.1.0",
-      }),
+    fulfillJson(route, {
+      status: "ok",
+      database: "connected",
+      service: "dns-monitoring-dashboard",
+      version: "0.1.0",
     }),
   );
-  await page.route("**/api/v1/investigation/incidents", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      headers: corsHeaders,
-      body: "[]",
-    }),
-  );
+  await page.route("**/api/v1/investigation/incidents", (route) => fulfillJson(route, []));
   await page.route("**/api/v1/investigation/mitre", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      headers: corsHeaders,
-      body: JSON.stringify({ techniques: [], covered_count: 0, total_count: 0 }),
-    }),
+    fulfillJson(route, { techniques: [], covered_count: 0, total_count: 0 }),
   );
   await page.route("**/api/v1/investigation/graph/neighbors**", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      headers: corsHeaders,
-      body: JSON.stringify(payload),
-    }),
+    fulfillJson(route, payload),
   );
 
   await page.goto("/");
   await page.getByRole("tab", { name: "Investigation" }).click();
 
   const t0 = Date.now();
-  await expect(page.getByText(/2000 nodes/i)).toBeVisible({ timeout: 30_000 });
+  try {
+    await expect(page.getByText(/2000 nodes/i)).toBeVisible({ timeout: 30_000 });
+  } catch (err) {
+    await page.screenshot({ path: path.join(outDir, "graph-debug-failure.png"), fullPage: true });
+    const bodyText = await page.locator("body").innerText();
+    fs.writeFileSync(
+      path.join(outDir, "graph-debug.txt"),
+      `CONSOLE:\n${consoleErrors.join("\n")}\n\nBODY:\n${bodyText.slice(0, 2000)}`,
+    );
+    throw err;
+  }
   const canvas = page.locator("canvas").first();
   await expect(canvas).toBeVisible({ timeout: 15_000 });
   const initialRenderMs = Date.now() - t0;
