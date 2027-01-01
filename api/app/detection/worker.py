@@ -5,14 +5,16 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.detection.base import Finding
+from app.detection.leader import LeaderElector
 from app.detection.registry import DetectorRegistry
 from app.models.alert import Alert
 from app.models.brands import ProtectedBrand
@@ -44,6 +46,8 @@ class DetectionWorker:
         registry: DetectorRegistry,
         broadcaster: StreamBroadcaster | None = None,
         queue_maxsize: int = 10_000,
+        engine: AsyncEngine | None = None,
+        leader_elector: LeaderElector | None = None,
     ) -> None:
         self._session_factory = session_factory
         self.registry = registry
@@ -51,6 +55,9 @@ class DetectionWorker:
         self._queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=max(1, queue_maxsize))
         self._task: asyncio.Task[None] | None = None
         self._stop_event = asyncio.Event()
+        self._engine = engine
+        self._leader_elector = leader_elector
+        self._leader_conn: AsyncConnection | None = None
         self.metrics = DetectionMetrics()
 
     @property
@@ -206,13 +213,69 @@ class DetectionWorker:
                 self._queue.task_done()
         return processed
 
+    async def _ensure_leadership(self) -> bool:
+        """Hold a session-scoped PostgreSQL advisory lock on a dedicated connection."""
+        if self._leader_elector is None or self._engine is None:
+            return True
+        if self._engine.dialect.name != "postgresql":
+            return True
+        try:
+            if self._leader_conn is None or self._leader_conn.closed:
+                conn = await self._engine.connect()
+                self._leader_conn = await conn.execution_options(isolation_level="AUTOCOMMIT")
+            res = await self._leader_conn.execute(
+                text("SELECT pg_try_advisory_lock(:id)"), {"id": self._leader_elector.lock_id}
+            )
+            won = bool(res.scalar_one())
+            was_leader = self._leader_elector._is_leader
+            if won and not was_leader:
+                self._leader_elector._fencing_token += 1
+                self._leader_elector._acquired_at = time.time()
+                logger.info(
+                    "Acquired detector leadership: instance=%s token=%d",
+                    self._leader_elector.instance_id,
+                    self._leader_elector._fencing_token,
+                )
+            elif not won:
+                self._leader_elector._acquired_at = None
+            self._leader_elector._is_leader = won
+            return won
+        except Exception as exc:
+            logger.warning("Leader election check failed: %s", exc)
+            self._leader_elector._is_leader = False
+            if self._leader_conn is not None:
+                with contextlib.suppress(Exception):
+                    await self._leader_conn.close()
+                self._leader_conn = None
+            return False
+
+    async def _release_leadership(self) -> None:
+        if self._leader_conn is not None and self._leader_elector is not None:
+            with contextlib.suppress(Exception):
+                await self._leader_conn.execute(
+                    text("SELECT pg_advisory_unlock(:id)"), {"id": self._leader_elector.lock_id}
+                )
+            with contextlib.suppress(Exception):
+                await self._leader_conn.close()
+            self._leader_conn = None
+            self._leader_elector._is_leader = False
+            self._leader_elector._acquired_at = None
+
     async def _loop(self) -> None:
         with contextlib.suppress(Exception):
             await self.sync_lists_from_db()
 
         while not self._stop_event.is_set():
             try:
-                ev = await asyncio.wait_for(self._queue.get(), timeout=0.5)
+                is_leader = await self._ensure_leadership()
+                if not is_leader:
+                    # Standby replica: drop queued evaluations so leader produces single alert
+                    while not self._queue.empty():
+                        self._queue.get_nowait()
+                        self._queue.task_done()
+                    await asyncio.sleep(0.25)
+                    continue
+                ev = await asyncio.wait_for(self._queue.get(), timeout=0.25)
                 try:
                     await self.process_one(ev)
                 finally:
@@ -225,7 +288,9 @@ class DetectionWorker:
                 self.metrics.errors += 1
                 logger.exception("Detection worker error: %s", exc)
 
-        await self.drain_once(max_items=1000)
+        if self._leader_elector is None or self._leader_elector._is_leader:
+            await self.drain_once(max_items=1000)
+        await self._release_leadership()
 
     def start(self) -> None:
         """Start the background detection worker task."""

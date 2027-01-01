@@ -95,6 +95,7 @@ class Settings(BaseSettings):
     sensor_enrollment_token: str = ""
     sensor_clock_skew_max_s: int = 300
     sensor_mtls_enabled: bool = False
+    instance_id: str = "api-primary"
 
     @model_validator(mode="after")
     def validate_prod_secrets_strength(self) -> "Settings":

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
@@ -17,6 +18,9 @@ from app.schemas.analytics import CountItem, OverviewAnalyticsResponse, RollupBu
 from app.services.maintenance import compute_rollups
 
 router = APIRouter(prefix="/api/v1/analytics", tags=["analytics"])
+
+_OVERVIEW_CACHE: dict[tuple[str, str, int], tuple[float, OverviewAnalyticsResponse]] = {}
+_OVERVIEW_CACHE_TTL_S = 5.0
 
 RANGE_MAP: dict[str, timedelta] = {
     "15m": timedelta(minutes=15),
@@ -48,6 +52,14 @@ async def get_overview(
     db: AsyncSession = Depends(get_db),
 ) -> OverviewAnalyticsResponse:
     """Return overview KPIs, distributions, and rollup-backed time-series."""
+    bind = db.get_bind()
+    is_pg = bind is not None and bind.dialect.name == "postgresql"
+    cache_key = (time_range, interval, limit)
+    if is_pg:
+        cached = _OVERVIEW_CACHE.get(cache_key)
+        if cached is not None and (time.monotonic() - cached[0]) < _OVERVIEW_CACHE_TTL_S:
+            return cached[1]
+
     now = datetime.now(UTC)
     since = now - RANGE_MAP[time_range]
 
@@ -92,33 +104,19 @@ async def get_overview(
         for r in rollup_rows
     ]
 
-    # Aggregate KPIs & distributions within the validated time window
-    total_queries = int(
-        (
-            await db.execute(select(func.count(DnsEvent.id)).where(DnsEvent.timestamp >= since))
-        ).scalar_one()
-        or 0
-    )
-    unique_clients = int(
-        (
-            await db.execute(
-                select(func.count(func.distinct(DnsEvent.client_ip))).where(
-                    DnsEvent.timestamp >= since
-                )
-            )
-        ).scalar_one()
-        or 0
-    )
-    unique_domains = int(
-        (
-            await db.execute(
-                select(func.count(func.distinct(DnsEvent.qname_norm))).where(
-                    DnsEvent.timestamp >= since
-                )
-            )
-        ).scalar_one()
-        or 0
-    )
+    # Collapse KPI scalar counts into a single SQL scan instead of 3 separate passes.
+    kpi_row = (
+        await db.execute(
+            select(
+                func.count(DnsEvent.id),
+                func.count(func.distinct(DnsEvent.client_ip)),
+                func.count(func.distinct(DnsEvent.qname_norm)),
+            ).where(DnsEvent.timestamp >= since)
+        )
+    ).one()
+    total_queries = int(kpi_row[0] or 0)
+    unique_clients = int(kpi_row[1] or 0)
+    unique_domains = int(kpi_row[2] or 0)
 
     qtype_rows = (
         await db.execute(
@@ -163,21 +161,38 @@ async def get_overview(
     for dom, cnt in top_domain_rows:
         tld_counter[_extract_tld(str(dom))] += int(cnt)
 
-    latencies = sorted(
-        float(val)
-        for val in (
+    if is_pg:
+        pct_row = (
             await db.execute(
-                select(DnsEvent.latency_ms)
-                .where(DnsEvent.timestamp >= since, DnsEvent.latency_ms.is_not(None))
-                .limit(10_000)
+                select(
+                    func.percentile_cont(0.5).within_group(DnsEvent.latency_ms),
+                    func.percentile_cont(0.95).within_group(DnsEvent.latency_ms),
+                    func.percentile_cont(0.99).within_group(DnsEvent.latency_ms),
+                ).where(DnsEvent.timestamp >= since, DnsEvent.latency_ms.is_not(None))
             )
+        ).one()
+        p50_ms = round(float(pct_row[0]), 3) if pct_row[0] is not None else None
+        p95_ms = round(float(pct_row[1]), 3) if pct_row[1] is not None else None
+        p99_ms = round(float(pct_row[2]), 3) if pct_row[2] is not None else None
+    else:
+        latencies = sorted(
+            float(val)
+            for val in (
+                await db.execute(
+                    select(DnsEvent.latency_ms)
+                    .where(DnsEvent.timestamp >= since, DnsEvent.latency_ms.is_not(None))
+                    .limit(10_000)
+                )
+            )
+            .scalars()
+            .all()
+            if val is not None
         )
-        .scalars()
-        .all()
-        if val is not None
-    )
+        p50_ms = _percentile(latencies, 50)
+        p95_ms = _percentile(latencies, 95)
+        p99_ms = _percentile(latencies, 99)
 
-    return OverviewAnalyticsResponse(
+    resp = OverviewAnalyticsResponse(
         range=time_range,
         interval=interval,
         total_queries=total_queries,
@@ -185,9 +200,9 @@ async def get_overview(
         unique_domains=unique_domains,
         nxdomain_count=nxdomain_count,
         nxdomain_rate=nxdomain_rate,
-        p50_latency_ms=_percentile(latencies, 50),
-        p95_latency_ms=_percentile(latencies, 95),
-        p99_latency_ms=_percentile(latencies, 99),
+        p50_latency_ms=p50_ms,
+        p95_latency_ms=p95_ms,
+        p99_latency_ms=p99_ms,
         top_domains=[CountItem(key=str(d), count=int(c)) for d, c in top_domain_rows],
         top_clients=[CountItem(key=str(ip), count=int(c)) for ip, c in top_client_rows],
         top_tlds=[CountItem(key=tld, count=cnt) for tld, cnt in tld_counter.most_common(limit)],
@@ -197,3 +212,6 @@ async def get_overview(
         geo_available=False,
         geo_asn=[],
     )
+    if is_pg:
+        _OVERVIEW_CACHE[cache_key] = (time.monotonic(), resp)
+    return resp

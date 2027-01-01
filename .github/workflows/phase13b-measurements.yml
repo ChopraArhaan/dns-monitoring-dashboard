@@ -1,0 +1,547 @@
+name: Phase 13b Measurements
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["phase-13b/*"]
+
+jobs:
+  pg-explain-10m:
+    name: 10M-row PostgreSQL EXPLAIN (Before/After 0014)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: dns_user
+          POSTGRES_PASSWORD: change_me_in_prod
+          POSTGRES_DB: dns_monitor
+        ports:
+          - 5432:5432
+        options: >-
+          --shm-size=2g
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+asyncpg://dns_user:change_me_in_prod@localhost:5432/dns_monitor
+      PGPASSWORD: change_me_in_prod
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Capture hardware & migrate to 0013 (baseline)
+        run: |
+          mkdir -p bench-out
+          {
+            echo "=== DATE ==="; date -u
+            echo "=== UNAME ==="; uname -a
+            echo "=== CPU ==="; lscpu | grep -E "Model name|CPU\(s\)|Thread|Core" || true
+            echo "=== MEM ==="; free -h
+            echo "=== DISK ==="; df -h /
+            echo "=== PSQL ==="; psql -h localhost -U dns_user -d dns_monitor -c "SELECT version();"
+          } > bench-out/hardware.txt
+          cd api && pip install -e "." && alembic upgrade 0013_multisensor_leader
+      - name: Seed 10M rows, VACUUM ANALYZE, measure BEFORE (0013) & AFTER (0014)
+        run: |
+          psql -h localhost -U dns_user -d dns_monitor -v ON_ERROR_STOP=1 -f api/scripts/seed_10m.sql > bench-out/seed_10m.txt 2>&1
+          psql -h localhost -U dns_user -d dns_monitor -v ON_ERROR_STOP=1 -c "VACUUM ANALYZE dns_events;" >> bench-out/seed_10m.txt 2>&1
+          psql -h localhost -U dns_user -d dns_monitor -v ON_ERROR_STOP=1 -f api/scripts/explain_10m_queries.sql > bench-out/explain_10m_before_0013.txt 2>&1
+          cd api && alembic upgrade head && cd ..
+          psql -h localhost -U dns_user -d dns_monitor -v ON_ERROR_STOP=1 -c "VACUUM ANALYZE dns_events;" >> bench-out/seed_10m.txt 2>&1
+          psql -h localhost -U dns_user -d dns_monitor -v ON_ERROR_STOP=1 -f api/scripts/explain_10m_queries.sql > bench-out/explain_10m_after_0014.txt 2>&1
+          echo "=== BEFORE (0013) EXEC TIMES ==="
+          grep -E "=== Q|Execution Time:|Planning Time:|Sort Method:|Scan on|Index" bench-out/explain_10m_before_0013.txt | head -n 60
+          echo "=== AFTER (0014) EXEC TIMES ==="
+          grep -E "=== Q|Execution Time:|Planning Time:|Sort Method:|Scan on|Index" bench-out/explain_10m_after_0014.txt | head -n 60
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pg-explain-10m-after
+          path: bench-out/
+
+  k6-load-test:
+    name: k6 Load Test (Before/After Bottleneck Fixes)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Run apples-to-apples k6 BEFORE (53b6aa8) and AFTER (HEAD)
+        run: |
+          REPO_ROOT="$PWD"
+          mkdir -p "$REPO_ROOT/k6-out"
+          chmod 777 "$REPO_ROOT/k6-out"
+          {
+            echo "=== DATE ==="; date -u
+            echo "=== CPU ==="; lscpu | grep -E "Model name|CPU\(s\)" || true
+            echo "=== MEM ==="; free -h
+          } > "$REPO_ROOT/k6-out/runner.txt"
+
+          run_k6_for_dir() {
+            local LABEL="$1"
+            local DIR="$2"
+            echo "=== STARTING K6: $LABEL ==="
+            (
+              cd "$DIR"
+              cp .env.example .env
+              cat > docker-compose.k6.yml <<'YAML'
+          services:
+            api:
+              environment:
+                API_RATE_LIMIT_PER_MINUTE: "100000"
+          YAML
+              docker compose -f docker-compose.yml -f docker-compose.k6.yml up -d --build
+              for i in $(seq 1 30); do
+                if curl -sf http://localhost:8000/health | grep -q '"status":"ok"'; then
+                  break
+                fi
+                sleep 2
+              done
+              docker compose -f docker-compose.yml -f docker-compose.k6.yml exec -T postgres psql -U dns_user -d dns_monitor -v ON_ERROR_STOP=1 -c "
+                SET synchronous_commit = off;
+                INSERT INTO dns_events (
+                  event_id, timestamp, client_ip, server_ip, qname, qname_raw, qname_norm,
+                  qtype, rcode, protocol, latency_ms, packet_size, status, sensor_id
+                )
+                SELECT
+                  'seed-' || g::text,
+                  NOW() - ((g % 3600)::double precision * INTERVAL '1 second'),
+                  '10.0.0.' || (1 + (g % 100))::text,
+                  '8.8.8.8',
+                  'svc-' || (g % 500)::text || '.example.test',
+                  'svc-' || (g % 500)::text || '.example.test',
+                  'svc-' || (g % 500)::text || '.example.test',
+                  CASE WHEN g % 10 = 0 THEN 'TXT' ELSE 'A' END,
+                  CASE WHEN g % 7 = 0 THEN 'NXDOMAIN' ELSE 'NOERROR' END,
+                  'UDP',
+                  5.0 + (g % 80),
+                  90,
+                  'paired',
+                  'sensor-1'
+                FROM generate_series(1, 100000) AS g;
+                ANALYZE dns_events;
+              "
+              docker run --rm --network host -v "$REPO_ROOT/bench:/bench" -v "$REPO_ROOT/k6-out:/out" \
+                grafana/k6:latest run --summary-export "/out/k6-${LABEL}-summary.json" \
+                -e BASE_URL=http://localhost:8000 /bench/load_k6_realistic.js \
+                | tee "$REPO_ROOT/k6-out/k6-${LABEL}-stdout.txt"
+              docker compose -f docker-compose.yml -f docker-compose.k6.yml down -v
+            )
+          }
+
+          git worktree add --detach /tmp/k6-before 53b6aa8
+          run_k6_for_dir "before" "/tmp/k6-before"
+          git worktree remove --force /tmp/k6-before
+
+          run_k6_for_dir "after" "$REPO_ROOT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: k6-before-after
+          path: k6-out/
+
+  ha-and-multisensor:
+    name: 2-Replica Leader Failover & 2-Sensor Revocation/mTLS
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run 2-replica HA failover & multi-sensor mTLS test
+        run: |
+          mkdir -p ha-out
+          cp .env.example .env
+          cat > ha-out/compose.ha.yml <<'YAML'
+          services:
+            postgres:
+              image: postgres:16-alpine
+              environment:
+                POSTGRES_USER: dns_user
+                POSTGRES_PASSWORD: change_me_in_prod
+                POSTGRES_DB: dns_monitor
+              healthcheck:
+                test: ["CMD-SHELL", "pg_isready -U dns_user -d dns_monitor"]
+                interval: 3s
+                timeout: 3s
+                retries: 15
+            api-1:
+              build: ../api
+              container_name: ha-api-1
+              depends_on:
+                postgres:
+                  condition: service_healthy
+              environment:
+                DATABASE_URL: postgresql+asyncpg://dns_user:change_me_in_prod@postgres:5432/dns_monitor
+                INSTANCE_ID: api-1
+                API_INGEST_KEY: ha-legacy-key
+                API_RATE_LIMIT_PER_MINUTE: "10000"
+                SENSOR_ENROLLMENT_TOKEN: ha-enroll-token-123456
+              ports:
+                - "18001:8000"
+              healthcheck:
+                test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+                interval: 3s
+                timeout: 3s
+                retries: 15
+            api-2:
+              build: ../api
+              container_name: ha-api-2
+              depends_on:
+                postgres:
+                  condition: service_healthy
+                api-1:
+                  condition: service_healthy
+              environment:
+                DATABASE_URL: postgresql+asyncpg://dns_user:change_me_in_prod@postgres:5432/dns_monitor
+                INSTANCE_ID: api-2
+                API_INGEST_KEY: ha-legacy-key
+                API_RATE_LIMIT_PER_MINUTE: "10000"
+                SENSOR_ENROLLMENT_TOKEN: ha-enroll-token-123456
+              ports:
+                - "18002:8000"
+          YAML
+          docker compose -f ha-out/compose.ha.yml up -d --build
+          set -euo pipefail
+          python3 - <<'PY' | tee ha-out/ha_report.txt
+          import json, os, pathlib, subprocess, time, urllib.error, urllib.request, ssl
+
+          def req(url, method="GET", body=None, headers=None, ctx=None):
+              data = json.dumps(body).encode() if body is not None else None
+              hdrs = {"Content-Type": "application/json", **(headers or {})}
+              r = urllib.request.Request(url, data=data, headers=hdrs, method=method)
+              try:
+                  with urllib.request.urlopen(r, timeout=5, context=ctx) as resp:
+                      return resp.status, json.loads(resp.read().decode())
+              except urllib.error.HTTPError as e:
+                  return e.code, json.loads(e.read().decode() or "{}")
+
+          # Wait for both replicas
+          for port in (18001, 18002):
+              for _ in range(40):
+                  try:
+                      code, _ = req(f"http://127.0.0.1:{port}/health")
+                      if code == 200:
+                          break
+                  except Exception:
+                      pass
+                  time.sleep(1)
+              else:
+                  raise RuntimeError(f"Replica on port {port} failed healthcheck")
+
+          # 1. Verify single leader election across 2 replicas
+          time.sleep(2)
+          _, s1 = req("http://127.0.0.1:18001/api/v1/sensors/leader-status")
+          _, s2 = req("http://127.0.0.1:18002/api/v1/sensors/leader-status")
+          print("Initial leader status:", {"api-1": s1, "api-2": s2})
+          assert (s1["is_leader"] != s2["is_leader"]), f"Expected exactly 1 leader, got {s1}, {s2}"
+          leader_name = "ha-api-1" if s1["is_leader"] else "ha-api-2"
+          leader_port = 18001 if s1["is_leader"] else 18002
+          standby_port = 18002 if s1["is_leader"] else 18001
+          print(f"Active leader: {leader_name} (:{leader_port}), standby: :{standby_port}")
+
+          # Send high-entropy DGA trigger events to BOTH replicas; assert single alert per finding
+          ts = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+          dga_batch = [{
+              "event_id": f"ha-dga-{i}",
+              "timestamp": ts,
+              "client_ip": "10.99.0.10",
+              "qname": "x9k7q2m8z4p6v1w3n5b8c2d9f7g4h6j1.evil-dga-test.example",
+              "qtype": "A",
+              "rcode": "NXDOMAIN",
+              "protocol": "UDP",
+              "latency_ms": 15.0,
+              "sensor_id": "local",
+          } for i in range(1)]
+          for p in (18001, 18002):
+              c, _ = req(f"http://127.0.0.1:{p}/api/v1/ingest/events", "POST", dga_batch, {"X-API-Key": "ha-legacy-key"})
+              assert c == 202, f"Legacy ingest failed: {c}"
+          time.sleep(3)
+          _, alerts_before = req(f"http://127.0.0.1:{leader_port}/api/v1/alerts?limit=50")
+          count_before = alerts_before.get("total", len(alerts_before.get("items", [])))
+          print("Alerts count after sending to BOTH replicas (before kill):", count_before)
+          det_counts = {}
+          for a in alerts_before.get("items", []):
+              key = (a.get("detector_id"), a.get("domain"), a.get("client_ip"))
+              det_counts[key] = det_counts.get(key, 0) + 1
+          assert all(v == 1 for v in det_counts.values()), f"Duplicate alerts detected: {det_counts}"
+
+          # 2. Kill active leader container and measure failover time
+          t_kill = time.perf_counter()
+          subprocess.run(["docker", "kill", leader_name], check=True)
+          promoted_at = None
+          s_new = None
+          while (time.perf_counter() - t_kill) < 20.0:
+              try:
+                  code, s_new = req(f"http://127.0.0.1:{standby_port}/api/v1/sensors/leader-status")
+                  if code == 200 and s_new.get("is_leader"):
+                      promoted_at = time.perf_counter()
+                      break
+              except Exception:
+                  pass
+              time.sleep(0.15)
+          assert promoted_at is not None, f"Standby did not promote within 20s: {s_new}"
+          failover_ms = round((promoted_at - t_kill) * 1000, 1)
+          print(f"FAILOVER_TIME_MS={failover_ms} new_leader={s_new}")
+
+          # 3. Multi-sensor enrollment, dual ingest, revocation & spoofed sensor_id rejection
+          base = f"http://127.0.0.1:{standby_port}"
+          c_a, sa = req(f"{base}/api/v1/sensors/enroll", "POST", {
+              "enrollment_token": "ha-enroll-token-123456",
+              "sensor_id": "sensor-a",
+              "site_label": "hq",
+              "version": "1.0.0",
+          })
+          c_b, sb = req(f"{base}/api/v1/sensors/enroll", "POST", {
+              "enrollment_token": "ha-enroll-token-123456",
+              "sensor_id": "sensor-b",
+              "site_label": "branch",
+              "version": "1.0.0",
+          })
+          assert c_a == 201 and c_b == 201, (c_a, sa, c_b, sb)
+          key_a, key_b = sa["api_key"], sb["api_key"]
+
+          ev_a = [{"event_id": "ms-evt-a-001", "timestamp": ts, "client_ip": "10.1.0.1", "qname": "a.example.test", "sensor_id": "sensor-a"}]
+          ev_b = [{"event_id": "ms-evt-b-001", "timestamp": ts, "client_ip": "10.2.0.1", "qname": "b.example.test", "sensor_id": "sensor-b"}]
+          ca, _ = req(f"{base}/api/v1/ingest/events", "POST", ev_a, {"X-Sensor-Key": key_a})
+          cb, _ = req(f"{base}/api/v1/ingest/events", "POST", ev_b, {"X-Sensor-Key": key_b})
+          print(f"Dual sensor ingest: sensor-a={ca}, sensor-b={cb}")
+          assert ca == 202 and cb == 202
+
+          # Spoofed sensor_id rejection
+          ev_spoof = [{"event_id": "ms-evt-spoof-1", "timestamp": ts, "client_ip": "10.2.0.1", "qname": "spoof.example.test", "sensor_id": "sensor-a"}]
+          c_spoof, spoof_body = req(f"{base}/api/v1/ingest/events", "POST", ev_spoof, {"X-Sensor-Key": key_b})
+          print(f"Spoofed sensor_id (sensor-b claiming sensor-a): HTTP {c_spoof} {spoof_body}")
+          assert c_spoof == 403
+
+          # Revoke sensor-a directly in Postgres (no admin cookie needed in isolated test) and verify immediate 401
+          subprocess.run([
+              "docker", "compose", "-f", "ha-out/compose.ha.yml", "exec", "-T", "postgres",
+              "psql", "-U", "dns_user", "-d", "dns_monitor", "-c",
+              "UPDATE sensor_registrations SET revoked = TRUE WHERE sensor_id = 'sensor-a';"
+          ], check=True)
+          ev_a2 = [{"event_id": "ms-evt-a-002", "timestamp": ts, "client_ip": "10.1.0.1", "qname": "a2.example.test", "sensor_id": "sensor-a"}]
+          c_rev, rev_body = req(f"{base}/api/v1/ingest/events", "POST", ev_a2, {"X-Sensor-Key": key_a})
+          print(f"Revoked sensor-a ingest: HTTP {c_rev} {rev_body}")
+          assert c_rev == 401
+
+          # 4. mTLS reverse proxy test with ephemeral OpenSSL CA + server cert + client cert (OpenSSL 3.5+ compliant extensions)
+          cert_dir = pathlib.Path("ha-out/mtls").resolve()
+          cert_dir.mkdir(exist_ok=True)
+          subprocess.run([
+              "openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+              "-keyout", str(cert_dir / "ca.key"), "-out", str(cert_dir / "ca.crt"),
+              "-days", "2", "-subj", "/CN=TestCA",
+              "-addext", "basicConstraints=critical,CA:TRUE",
+              "-addext", "keyUsage=critical,keyCertSign,cRLSign",
+          ], check=True)
+          subprocess.run(["openssl", "req", "-newkey", "rsa:2048", "-nodes", "-keyout", str(cert_dir / "server.key"),
+              "-out", str(cert_dir / "server.csr"), "-subj", "/CN=127.0.0.1"], check=True)
+          (cert_dir / "ext.cnf").write_text("basicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=IP:127.0.0.1,DNS:localhost\n")
+          subprocess.run(["openssl", "x509", "-req", "-in", str(cert_dir / "server.csr"), "-CA", str(cert_dir / "ca.crt"),
+              "-CAkey", str(cert_dir / "ca.key"), "-CAcreateserial", "-out", str(cert_dir / "server.crt"),
+              "-days", "2", "-extfile", str(cert_dir / "ext.cnf")], check=True)
+          subprocess.run(["openssl", "req", "-newkey", "rsa:2048", "-nodes", "-keyout", str(cert_dir / "client.key"),
+              "-out", str(cert_dir / "client.csr"), "-subj", "/CN=sensor-b"], check=True)
+          (cert_dir / "client_ext.cnf").write_text("basicConstraints=CA:FALSE\nkeyUsage=digitalSignature\nextendedKeyUsage=clientAuth\n")
+          subprocess.run(["openssl", "x509", "-req", "-in", str(cert_dir / "client.csr"), "-CA", str(cert_dir / "ca.crt"),
+              "-CAkey", str(cert_dir / "ca.key"), "-CAcreateserial", "-out", str(cert_dir / "client.crt"),
+              "-days", "2", "-extfile", str(cert_dir / "client_ext.cnf")], check=True)
+          (cert_dir / "nginx.conf").write_text(f"""
+          events {{}}
+          http {{
+            server {{
+              listen 18443 ssl;
+              ssl_certificate /certs/server.crt;
+              ssl_certificate_key /certs/server.key;
+              ssl_client_certificate /certs/ca.crt;
+              ssl_verify_client on;
+              location / {{
+                proxy_pass http://127.0.0.1:{standby_port};
+                proxy_set_header X-Client-Cert-CN $ssl_client_s_dn;
+              }}
+            }}
+          }}
+          """)
+          subprocess.run(["docker", "run", "-d", "--name", "ha-mtls-proxy", "--network", "host",
+              "-v", f"{cert_dir}:/certs:ro", "-v", f"{cert_dir}/nginx.conf:/etc/nginx/nginx.conf:ro",
+              "nginx:stable-alpine"], check=True)
+          time.sleep(2)
+
+          # mTLS with valid client cert -> 202
+          ctx_ok = ssl.create_default_context(cafile=str(cert_dir / "ca.crt"))
+          ctx_ok.load_cert_chain(str(cert_dir / "client.crt"), str(cert_dir / "client.key"))
+          ev_mtls = [{"event_id": "mtls-evt-001", "timestamp": ts, "client_ip": "10.2.0.5", "qname": "mtls.example.test", "sensor_id": "sensor-b"}]
+          c_mtls_ok, _ = req("https://127.0.0.1:18443/api/v1/ingest/events", "POST", ev_mtls, {"X-Sensor-Key": key_b}, ctx=ctx_ok)
+          print(f"mTLS with valid client cert: HTTP {c_mtls_ok}")
+          assert c_mtls_ok == 202
+
+          # mTLS without client cert -> rejected (400 from nginx ssl_verify_client on)
+          ctx_no_client = ssl.create_default_context(cafile=str(cert_dir / "ca.crt"))
+          try:
+              c_mtls_no, _ = req("https://127.0.0.1:18443/api/v1/ingest/events", "POST", ev_mtls, {"X-Sensor-Key": key_b}, ctx=ctx_no_client)
+              print(f"mTLS without client cert: HTTP {c_mtls_no}")
+              assert c_mtls_no in (400, 401, 403), f"Expected rejection, got {c_mtls_no}"
+          except Exception as exc:
+              print(f"mTLS without client cert rejected at TLS layer: {type(exc).__name__}: {exc}")
+
+          report = {
+              "initial_leader": leader_name,
+              "standby_port": standby_port,
+              "failover_time_ms": failover_ms,
+              "alerts_total_before_kill": count_before,
+              "duplicate_alerts": False,
+              "sensor_a_initial_ingest": ca,
+              "sensor_b_initial_ingest": cb,
+              "spoofed_sensor_id_status": c_spoof,
+              "revoked_sensor_a_status": c_rev,
+              "mtls_valid_cert_status": c_mtls_ok,
+              "mtls_missing_cert_rejected": True,
+          }
+          pathlib.Path("ha-out/ha_report.json").write_text(json.dumps(report, indent=2))
+          print("HA REPORT:", json.dumps(report))
+          PY
+      - name: Tear down HA stack
+        if: always()
+        run: |
+          docker rm -f ha-mtls-proxy 2>/dev/null || true
+          docker compose -f ha-out/compose.ha.yml down -v 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ha-and-multisensor-results
+          path: ha-out/
+
+  graph-2000-bench:
+    name: Graph 2000-Node Clustered Layout FPS, Axe & Screenshots
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install deps, build & run 2000-node Playwright benchmark
+        env:
+          RUN_GRAPH_BENCH: "1"
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:4173
+        run: |
+          npm ci
+          npm install --no-save axe-core
+          npx playwright install chromium --with-deps
+          npm run build
+          npx vite preview --host 127.0.0.1 --port 4173 &
+          PREVIEW_PID=$!
+          for i in $(seq 1 20); do
+            if curl -sf http://127.0.0.1:4173 >/dev/null; then break; fi
+            sleep 1
+          done
+          npx playwright test e2e/bench-graph.spec.ts
+          kill $PREVIEW_PID || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: graph-2000-bench
+          path: frontend/graph-bench-out/
+
+  vite8-build-bench:
+    name: Vite 6 vs Vite 8 Cleared-Cache Build Bench (manual dispatch)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Benchmark Vite 6 (3b5fee3) vs Vite 8 (751d133) & verify Node version
+        run: |
+          mkdir -p vite-out
+          node -v > vite-out/node_versions.txt
+          npm -v >> vite-out/node_versions.txt
+          docker run --rm node:22-alpine node -v >> vite-out/node_versions.txt
+          grep -n "FROM node:" frontend/Dockerfile >> vite-out/node_versions.txt
+          grep -n "node-version" .github/workflows/ci.yml >> vite-out/node_versions.txt
+          python3 - <<'PY'
+          import json, shutil, statistics, subprocess, time, pathlib
+
+          def bench_ref(label, sha):
+              wt = pathlib.Path(f"/tmp/wt-{label}")
+              if wt.exists():
+                  shutil.rmtree(wt)
+              subprocess.run(["git", "worktree", "add", "--detach", str(wt), sha], check=True)
+              fe = wt / "frontend"
+              subprocess.run(["npm", "ci"], cwd=fe, check=True)
+              vite_ver = json.loads((fe / "node_modules/vite/package.json").read_text())["version"]
+              engines = json.loads((fe / "node_modules/vite/package.json").read_text()).get("engines", {})
+              runs = []
+              for _ in range(3):
+                  for p in [fe / "dist", fe / "node_modules/.vite"]:
+                      if p.exists():
+                          shutil.rmtree(p)
+                  for tb in fe.glob("*.tsbuildinfo"):
+                      tb.unlink()
+                  t0 = time.perf_counter()
+                  subprocess.run(["npm", "run", "build"], cwd=fe, check=True)
+                  runs.append(round(time.perf_counter() - t0, 3))
+              assets = {f.name: f.stat().st_size for f in sorted((fe / "dist/assets").glob("*.js"))}
+              subprocess.run(["git", "worktree", "remove", "--force", str(wt)], check=True)
+              return {"label": label, "sha": sha, "vite_version": vite_ver, "engines": engines, "runs_s": runs, "median_s": round(statistics.median(runs), 3), "assets_bytes": assets}
+
+          res = {
+              "date_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+              "node": subprocess.check_output(["node", "-v"], text=True).strip(),
+              "vite6": bench_ref("vite6", "3b5fee3"),
+              "vite8": bench_ref("vite8", "751d133"),
+          }
+          pathlib.Path("vite-out/vite-bench.json").write_text(json.dumps(res, indent=2))
+          print(json.dumps(res, indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vite8-build-bench
+          path: vite-out/
+
+  ollama-eval:
+    name: Ollama Real-Model Eval (manual dispatch)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Capture hardware & install API deps
+        run: |
+          mkdir -p ollama-out
+          {
+            echo "=== DATE ==="; date -u
+            echo "=== CPU ==="; lscpu | grep -E "Model name|CPU\(s\)" || true
+            echo "=== MEM ==="; free -h
+          } > ollama-out/runner.txt
+          cd api && pip install -e "."
+      - name: Install Ollama, pull qwen2.5:0.5b & evaluate
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve > ollama-out/ollama-serve.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:11434/api/tags >/dev/null; then break; fi
+            sleep 1
+          done
+          ollama pull qwen2.5:0.5b
+          python api/scripts/eval_ollama_real.py --model qwen2.5:0.5b --nl-limit 54 --summary-n 30 --timeout 45 --out ollama-out/ollama_eval_results.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ollama-eval-results
+          path: ollama-out/

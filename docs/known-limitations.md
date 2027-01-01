@@ -1,22 +1,26 @@
 # Known Limitations
 
-This document states honestly what `dns-monitoring-dashboard` v1.0.0-rc.1 does **not** do well,
-what has **not** been tested at scale, and which architectural assumptions still apply.
+This document states honestly what `dns-monitoring-dashboard` does **not** do well, what has
+**not** been tested at scale, and which architectural assumptions still apply.
+Measured Linux CI numbers are recorded in [`docs/phase13b-measurements.md`](phase13b-measurements.md).
 
 ## Detection Limitations
 - **Encrypted DNS blindness:** DoH (DNS-over-HTTPS) and DoT (DNS-over-TLS) payloads bypass UDP/TCP port 53 capture unless terminated by an internal resolver.
-- **Synthetic evaluation:** ML DGA, beaconing, and correlation evaluations rely on seeded synthetic scenarios; real enterprise traffic (NATed clients, shared SaaS CNAMEs, clock skew) will reduce precision and increase false positives.
+- **Synthetic evaluation:** ML DGA, beaconing, and correlation evaluations rely on seeded synthetic scenarios; real enterprise/home network traffic (NATed clients, shared SaaS CNAMEs, clock skew) is **not measured** and will increase false positives.
 - **Timing-only beaconing:** Low-and-slow beacons without corroborating signals are capped at low severity (`<= 39`) by design.
 
-## Scale & Environment Gaps (Not Measured Locally)
-- **10M/100M-row PostgreSQL `EXPLAIN (ANALYZE, BUFFERS)`:** **Not measured** in this environment; partition pruning and indexes are verified on CI PostgreSQL integration scale only.
-- **k6/Locust API load tests:** **Not measured** on production-sized hardware.
-- **Live Ollama / third-party LLM evaluation:** **Not measured** (mock/grammar numbers verify schema & grounding code paths only).
-- **Live 2-replica Docker Compose failover & mTLS test:** Unit-tested via `InMemoryLeaseLock`; multi-container Compose test pending Linux CI / staging.
-- **ZAP baseline scan:** Not executed locally (no Docker daemon).
+## Scale & Model Gaps (Not Measured)
+- **Real-traffic & public PCAP evaluation:** **Not measured** (no authorized captures supplied yet).
+- **100M-row PostgreSQL & TimescaleDB compression profile:** **Not measured** (`10M` rows measured on `postgres:16-alpine` `AMD EPYC 7763`, `4 vCPU`, `15 GiB RAM`; Q5 overview query still spills `3,000 kB` external merge sort on default `work_mem`).
+- **Larger LLM models (`7B+` / hosted):** **Not measured**. Only tiny `qwen2.5:0.5b` (`Q4_K_M`, CPU-only) was measured in CI (`46.30%` NL exact match — failed on `alerts`/`incidents`/`devices` — and `0/30` summaries passed grounding verification, triggering `100%` safe fallback).
+- **PostgreSQL NL-query read-only role negative isolation (`#84`):** Pending open PR **#93**.
+
+## Measured Caveats
+- **In-process rate limiter:** `InProcessRateLimiter` does not share state across API replicas; deploy Redis or ingress rate limiting for HA. `docker-compose.yml` now exposes `API_RATE_LIMIT_PER_MINUTE` (default `240`).
+- **Overview 5s TTL cache:** PostgreSQL `/analytics/overview` caches responses in-process for `5s` (cold refreshes hit `3.02s` max under `25` VUs in k6).
+- **CSP `style-src 'unsafe-inline'`:** Retained in `frontend/nginx.conf` for React JSX inline `style={{...}}` attributes (`script-src 'self'` strictly forbids `unsafe-inline` and `unsafe-eval`).
+- **mTLS client cert rejection body:** nginx returns standard HTML `400 Bad Request` (non-JSON) when a client certificate is missing.
 
 ## Architectural Assumptions
-- **In-process rate limiter:** `InProcessRateLimiter` does not share state across API replicas; deploy Redis or ingress rate limiting for HA.
 - **Site scoping vs. hard multi-tenancy:** Per ADR 0003, full PostgreSQL RLS multi-tenancy is deferred.
 - **Python plugins are trusted code:** Plugins installed under `examples/plugins/` or entry points are **not sandboxed**.
-- **Interactive relationship graph UI (`#29`, reopened):** Only the server-side bounded neighbor API and accessible table/HTML fallback exist in `InvestigationPanel.tsx`; an interactive canvas/WebGL graph (Cytoscape.js or Sigma.js, React 19 compatible, ~2,000 nodes) is planned post-RC.
