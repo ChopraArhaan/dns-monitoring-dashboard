@@ -66,6 +66,24 @@ jobs:
         run: python -m pip install --upgrade pip && pip install -e ".[dev]"
       - name: Run Alembic migrations against PostgreSQL
         run: alembic upgrade head
+      - name: Verify NL read-only role isolation
+        env:
+          RUN_POSTGRES_READONLY_TEST: "1"
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+
+          import psycopg
+
+          dsn = os.environ["DATABASE_URL"].replace(
+              "postgresql+asyncpg://", "postgresql://"
+          )
+          init_sql = Path("../deploy/postgres/init-readonly-role.sql").read_text()
+          with psycopg.connect(dsn, autocommit=True) as conn:
+              conn.execute(init_sql)
+          PY
+          pytest tests/test_postgres_readonly_role.py -q
       - name: Run pytest against PostgreSQL
         run: pytest
 

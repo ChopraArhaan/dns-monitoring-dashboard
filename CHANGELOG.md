@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **PostgreSQL NL-role negative isolation test in CI (`#84`):** the `api-postgres` job now applies `deploy/postgres/init-readonly-role.sql` after migrations and runs `api/tests/test_postgres_readonly_role.py`, asserting the `dns_readonly` role can read only the whitelisted analytics tables, is denied `SELECT` on `users`, `auth_sessions`, `ai_config`, and `sensor_registrations`, and cannot `INSERT`/`UPDATE`/`DELETE`.
+
 ### Added (Phase 12 — Release Preparation, `v1.0.0-rc.1` candidate; NO tag published)
 - **PR 1 (`#72`) Benchmarks & Scaling (`#41`):** Reproducible CPU benchmark suite (`bench/run_benchmarks.py`, `bench/results.json`, `docs/benchmarks-v1.md`), scheduled CI benchmark workflow, `docs/known-limitations.md`, `docs/scaling-guide.md` (TimescaleDB compose profile, ClickHouse design-only), `docs/runbooks/backup-restore-upgrade.md`, and `docs/third-party-attribution.md` (no `LICENSE` file yet — awaiting maintainer choice).
 - **PR 2 (`#73`) Plugin SDK & YAML Rules (`#42`):** ADR 0004 (trusted, non-sandboxed Python plugins), versioned Plugin SDK with exception isolation and circuit breaker, 2 example plugins (`examples/plugins/`), declarative YAML rule engine (no code exec, ReDoS guard), and 15 shipped community YAML rules with 30 passing inline tests.
